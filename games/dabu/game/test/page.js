@@ -12,7 +12,7 @@ export const PLAYERS = ["me", "friend"];
 export const LETTERS = "wordsabcdefghijklmnopqrst";
 
 /** Opens the game in a round. `server` plays the match server's side of each connection. */
-export async function openRound(t, { fastPing = false } = {}) {
+export async function openRound(t, { fastPing = false, slowSaves = false } = {}) {
   const errors = [];
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://game.test/" });
   const { window } = dom;
@@ -22,7 +22,7 @@ export async function openRound(t, { fastPing = false } = {}) {
     player: { id: "me", name: "Meera" },
     room: { code: "r", members: PLAYERS.map((id) => ({ id, name: id === "me" ? "Meera" : "Kabir" })) },
     round: true,
-    capabilities: { saves: false },
+    capabilities: { saves: slowSaves },
   };
   const links = [];
   const { setInterval } = window;
@@ -36,6 +36,7 @@ export async function openRound(t, { fastPing = false } = {}) {
       init: async () => context,
       loading() {}, ready() {}, error: (code) => errors.push(code), crash: (error) => errors.push(error.message),
       on: () => () => {},
+      saves: { load: () => new Promise(() => {}), save: () => new Promise(() => {}) },
       connectMatch(callback) {
         const link = { sent: [], open: true };
         // As in the SDK, an error in the game's callback does not stop the connection.

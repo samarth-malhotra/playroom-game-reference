@@ -20,8 +20,10 @@ export async function fixture(t, { limits = {}, resultStatus = () => 200, setUp 
   const key = randomBytes(32).toString("hex");
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const reports = [], used = new Set();
+  const keyReads = { count: 0 };
   const web = createServer(async (req, res) => {
     const reply = (status, data) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(data));
+    if (req.url === "/.well-known/playroom-keys.json") keyReads.count++;
     if (req.url === "/.well-known/playroom-keys.json")
       return reply(200, { keys: [{ ...publicKey.export({ format: "jwk" }), kid: "test" }] });
     if (req.headers.authorization !== "Bearer " + key) return reply(403, {});
@@ -103,7 +105,7 @@ export async function fixture(t, { limits = {}, resultStatus = () => 200, setUp 
     return both;
   };
   return {
-    players, session, reports, used, allocate, ticket, connect, pair, host,
+    players, session, reports, keyReads, used, allocate, ticket, connect, pair, host,
     /** Clears the object's memory, as Cloudflare does between messages. Connections stay. */
     sleep: () => hub.evictDurableObject("MatchHub", { name: "all", webSockets: "hibernate" }),
     /** As when the object moves or crashes: memory and connections are gone. */

@@ -347,3 +347,12 @@ test("private text and keys are not stored", options, async (t) => {
   assert.ok(text.includes(f.session));
   assert.ok(!text.includes(a.seen[0].resume.split(".")[2]));
 });
+
+test("has Playroom's keys before the players arrive", options, async (t) => {
+  const f = await fixture(t);
+  await f.allocate();
+  for (let i = 0; i < 50 && !f.keyReads.count; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(f.keyReads.count, 1);
+  await f.connect(await f.ticket(f.players[0])).until((m) => m.seat === 0);
+  assert.equal(f.keyReads.count, 1, "the ticket did not fetch them again");
+});

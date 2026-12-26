@@ -477,7 +477,12 @@ async function start() {
     await connected(context);
     if (!match && !open && $(".home")) goHome();
   });
-  const [context] = await Promise.all([platform.init().then(async (c) => (await connected(c), c)), words]);
+  const [context] = await Promise.all([platform.init().then(async (c) => {
+    const saves = connected(c);
+    // A friend is waiting in a round, and it does not use the saves: they come in meanwhile.
+    if (!c?.round) await saves;
+    return c;
+  }), words]);
   progress(1);
   if (context?.round) startRoom();
   else if (profile.helped || !context) goHome();

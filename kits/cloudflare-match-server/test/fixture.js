@@ -43,11 +43,13 @@ export async function fixture(
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
   const reports = [],
     used = new Set();
+  const keyReads = { count: 0 };
   const web = createServer(async (req, res) => {
     const reply = (status, data) =>
       res
         .writeHead(status, { "content-type": "application/json" })
         .end(JSON.stringify(data));
+    if (req.url === "/.well-known/playroom-keys.json") keyReads.count++;
     if (req.url === "/.well-known/playroom-keys.json")
       return reply(200, {
         keys: [{ ...publicKey.export({ format: "jwk" }), kid: "test" }],
@@ -171,6 +173,7 @@ export async function fixture(
     players,
     session,
     reports,
+    keyReads,
     used,
     allocate,
     ticket,

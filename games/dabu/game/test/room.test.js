@@ -146,3 +146,11 @@ test("a round without a seat says so", async (t) => {
   page.server.close("no_seat");
   assert.equal(page.title(), "No seat in this match");
 });
+
+test("a round starts without waiting for the saves", async (t) => {
+  const page = await openRound(t, { slowSaves: true }); // resolves once the game connects
+  page.server.connect();
+  page.server.say(update(0));
+  await page.until(() => page.$(".match"), "the board");
+  assert.deepEqual(page.errors, []);
+});

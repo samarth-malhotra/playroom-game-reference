@@ -539,6 +539,8 @@ export class MatchHub extends DurableObject {
     };
     match.clockMs = this.rules(match).turnMs;
     this.save(match);
+    // The players arrive in a few seconds: have the keys for their tickets ready.
+    this.ctx.waitUntil(this.playroom(game).warm());
     return 200;
   }
 }

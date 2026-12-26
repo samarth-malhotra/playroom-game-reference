@@ -27,6 +27,8 @@ export function connectPlayroom({ platform, key, callbackMs }) {
     "playroom.allocate.v1",
   );
   return {
+    /** Fetches Playroom's public keys ahead of the first ticket. If it fails, that ticket fetches them. */
+    warm: () => keys.reload().catch(() => {}),
     /** True when Playroom signed this exact request within the last minute. */
     signed(headers, body) {
       const stamp = headers.get("x-playroom-timestamp") ?? "";
