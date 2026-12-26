@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Playroom SDK playground</title>
+  </head>
+  <body>
+    <h1>Playroom SDK playground</h1>
+    <button id="reload">Reload game</button>
+    <button id="clear">Clear saves</button>
+    <label
+      ><input id="offline" type="checkbox" /> Simulate offline storage</label
+    >
+    <label><input id="conflict" type="checkbox" /> Conflict on next save</label>
+    <button id="roster">Toggle second player</button>
+    <p role="status" id="connection"></p>
+    <p id="usage"></p>
+    <iframe
+      title="Game preview"
+      sandbox="allow-scripts"
+      width="640"
+      height="420"
+    ></iframe>
+    <h2>Recent SDK events</h2>
+    <pre id="events"></pre>
+    <script src="/frame-sizes.js" type="module"></script>
+    <script>
+      const frame = document.querySelector("iframe");
+      const events = document.querySelector("#events");
+      const slots = new Map();
+      const player = { id: "local-1", name: "Pilot" };
+      const room = { code: "LOCAL", members: [player] };
+      let port;
+      const log = [];
+      function record(op, status) {
+        log.unshift([new Date().toLocaleTimeString(), op, status].join(" "));
+        log.length = Math.min(log.length, 40);
+        events.textContent = log.join("\n");
+        document.querySelector("#usage").textContent =
+          slots.size +
+          " slots used · " +
+          [...slots.values()].reduce((n, s) => n + s.size, 0) +
+          " bytes";
+      }
+      const connection = document.querySelector("#connection");
+      let wait;
+      function load() {
+        clearTimeout(wait);
+        connection.textContent = "Waiting for Playroom.init()…";
+        wait = setTimeout(() => {
+          connection.textContent =
+            "Still waiting. Check that the export loads /sdk/v1/playroom.js and calls Playroom.init(). Large builds may need more time.";
+        }, 15000);
+        port?.close();
+        frame.src = "/sample/index.html";
+      }
+      document.querySelector("#reload").onclick = load;
+      document.querySelector("#clear").onclick = () => {
+        slots.clear();
+        record("storage", "cleared");
+        load();
+      };
+      document.querySelector("#roster").onclick = () => {
+        room.members =
+          room.members.length === 1
+            ? [player, { id: "local-2", name: "Guest" }]
+            : [player];
+        port?.postMessage({ type: "event", name: "room", data: room });
+        record("room", room.members.length + " players");
+      };
+      function handle(op, args) {
+        if (op === "session") return { ok: true, result: null };
+        if (document.querySelector("#offline").checked)
+          return { error: "unavailable" };
+        if (op === "saves.list")
+          return {
+            ok: true,
+            result: [...slots.values()].map(({ data, ...meta }) => meta),
+          };
+        const slot = args.slot;
+        if (!Number.isInteger(slot) || slot < 1 || slot > 3)
+          return { error: "slot_invalid" };
+        const current = slots.get(slot);
+        if (op === "saves.load") return { ok: true, result: current ?? null };
+        if (op === "saves.delete") {
+          slots.delete(slot);
+          return { ok: true, result: true };
+        }
+        if (op !== "saves.save" || typeof args.data !== "string")
+          return { error: "not_allowed" };
+        const conflict = document.querySelector("#conflict");
+        const version = current?.version ?? 0;
+        if (conflict.checked) {
+          conflict.checked = false;
+          slots.set(slot, {
+            slot,
+            data: current?.data ?? "{}",
+            size: current?.size ?? 2,
+            version: version + 1,
+            updatedAt: new Date().toISOString(),
+          });
+          return { error: "conflict", current: { version: version + 1 } };
+        }
+        if (args.expect != null && args.expect !== version)
+          return { error: "conflict", current: { version } };
+        const size = new TextEncoder().encode(args.data).length;
+        if (size > 262144) return { error: "too_large" };
+        const result = {
+          slot,
+          size,
+          version: version + 1,
+          updatedAt: new Date().toISOString(),
+        };
+        slots.set(slot, { ...result, data: args.data });
+        return { ok: true, result };
+      }
+      window.addEventListener("message", (e) => {
+        if (
+          e.source !== frame.contentWindow ||
+          e.data?.type !== "hello" ||
+          e.data.playroom !== 1
+        )
+          return;
+        port?.close();
+        clearTimeout(wait);
+        connection.textContent = "SDK connected. Waiting for ready().";
+        const channel = new MessageChannel();
+        port = channel.port1;
+        port.onmessage = ({ data }) => {
+          if (typeof data?.op !== "string") return;
+          if (data.op === "ready") connection.textContent = "Game ready.";
+          if (data.op === "error")
+            connection.textContent =
+              "Game reported an error. Check the game console.";
+          const result = data.id ? handle(data.op, data.args ?? {}) : {};
+          record(data.op.slice(0, 32), result.error ?? "ok");
+          if (data.id) channel.port1.postMessage({ id: data.id, ...result });
+        };
+        e.source.postMessage(
+          {
+            playroom: 1,
+            type: "welcome",
+            context: {
+              player,
+              room,
+              round: false,
+              capabilities: { saves: true },
+            },
+          },
+          "*",
+          [channel.port2],
+        );
+        record("hello", "connected");
+      });
+      load();
+    </script>
+  </body>
+</html>

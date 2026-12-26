@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!--
+  Playroom WebGL template — save as Assets/WebGLTemplates/Playroom/index.html
+  and choose "Playroom" in Player Settings → Resolution and Presentation.
+  It loads the Playroom SDK, fills the frame, and reports loading progress.
+  Docs: /developers/sdk#engine-sdk
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <script src="/sdk/v1/playroom.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+      }
+      #unity-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        outline: none;
+      }
+      #loading {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 40%;
+        height: 6px;
+        transform: translate(-50%, -50%);
+        border-radius: 3px;
+        background: #ffffff33;
+      }
+      #bar {
+        width: 0;
+        height: 100%;
+        border-radius: 3px;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading"><div id="bar"></div></div>
+    <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+    <script>
+      var canvas = document.getElementById("unity-canvas");
+      var bar = document.getElementById("bar");
+      var playroom = window.Playroom;
+      createUnityInstance(
+        canvas,
+        {
+          dataUrl: "Build/{{{ DATA_FILENAME }}}",
+          frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+          codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+          memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+          symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+          streamingAssetsUrl: "StreamingAssets",
+          companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+          productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+          productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        },
+        function (progress) {
+          bar.style.width = 100 * progress + "%";
+          if (playroom) playroom.loading(progress);
+        },
+      )
+        .then(function () {
+          document.getElementById("loading").remove();
+          canvas.focus();
+        })
+        .catch(function () {
+          if (playroom) playroom.error("unity_start_failed");
+        });
+    </script>
+  </body>
+</html>

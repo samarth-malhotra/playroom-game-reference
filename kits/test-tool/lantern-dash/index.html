@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lantern Dash</title>
+    <link rel="stylesheet" href="night.css" />
+  </head>
+  <body>
+    <canvas aria-hidden="true"></canvas>
+    <main>
+      <header>
+        <h1>Lantern <em>Dash</em></h1>
+        <strong id="gate"></strong>
+      </header>
+      <div id="scores"></div>
+      <section>
+        <p id="status" role="status">Looking for your race…</p>
+        <div id="controls">
+          <button type="button">1 · Left</button
+          ><button type="button">2 · Centre</button
+          ><button type="button">3 · Right</button>
+        </div>
+        <button id="practice" hidden>Practice solo</button>
+      </section>
+    </main>
+    <script src="/sdk/v1/playroom.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

@@ -1,0 +1,17 @@
+// Your match server on Cloudflare. Secrets are not here: see README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Becomes part of the address: https://my-match-server.<your name>.workers.dev
+  "name": "my-match-server",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "PLATFORM": "https://joinplayroom.in" },
+  "durable_objects": {
+    "bindings": [{ "name": "MATCHES", "class_name": "MatchHub" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchHub"] }],
+  "observability": { "enabled": true },
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Playroom Game Developer"
+  short_description: "Integrate Playroom saves, rooms and multiplayer into browser games"
+  default_prompt: "Use $playroom-game-developer to inspect my game and integrate the Playroom SDK for my engine."

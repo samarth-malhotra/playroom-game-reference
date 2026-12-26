@@ -1,0 +1,14 @@
+{
+  "name": "lantern-dash-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "simulate": "node simulate.js",
+    "start": "node index.js",
+    "test": "node --test test.js"
+  },
+  "dependencies": {
+    "jose": "6.2.19",
+    "ws": "8.23.1"
+  }
+}
