@@ -1,0 +1,15 @@
+// The match server on Cloudflare. Its two secrets for each game are not here: see README.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "playroom-matches",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "matches.joinplayroom.in", "custom_domain": true }],
+  "vars": { "PLATFORM": "https://joinplayroom.in" },
+  "durable_objects": { "bindings": [{ "name": "MATCHES", "class_name": "MatchHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MatchHub"] }],
+  "observability": { "enabled": true }
+}

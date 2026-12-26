@@ -1,0 +1,20 @@
+{
+  "name": "dabu",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "words": "node scripts/build-words.mjs",
+    "build": "node scripts/build-game.mjs",
+    "test": "node --test rules/*.test.js match-server/test/*.test.js game/test/*.test.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "jsdom": "31.3.0",
+    "word-list": "4.1.0",
+    "wordnet-db": "3.1.14"
+  }
+}

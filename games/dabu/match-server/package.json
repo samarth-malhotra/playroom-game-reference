@@ -1,0 +1,13 @@
+{
+  "name": "match-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy",
+    "logs": "wrangler tail"
+  },
+  "dependencies": { "jose": "6.2.19" },
+  "devDependencies": { "wrangler": "4.177.0", "ws": "8.23.1" }
+}
