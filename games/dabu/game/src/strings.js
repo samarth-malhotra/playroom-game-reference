@@ -53,7 +53,7 @@ const en = {
   "won.left": "{name} left, so you win",
   "result.longest": "Your longest word was “{word}”.",
   "result.daily": "A new cloth is laid out tomorrow.",
-  "result.room": "For a rematch, go back to your room.",
+  "result.room": "For a rematch, press Play again above the game.",
   "result.unconfirmed": "Playroom has not confirmed the score yet. It will be sent again.",
   "copy": "Copy result", "copied": "Copied", "copy.failed": "Could not copy",
   "copy.solo": "Dabu", "copy.daily": "Dabu, {date}",

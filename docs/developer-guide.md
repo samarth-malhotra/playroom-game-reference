@@ -327,7 +327,7 @@ In the draft’s Multiplayer step, enter your public WSS or HTTPS server address
 
 Serve `GET /playroom/health` below your server’s base path over HTTPS. Return HTTP 200 with `{"ok":true}` within five seconds, without a redirect. Use Check server now. Submission requires a passing check from the last 15 minutes. The reviewed addresses and player limits apply to that release.
 
-The room host counts as ready. Guests can join a room. Everyone selected for a round has one minute to connect. A rematch requires the same players to be present and ready.
+A round starts by itself when everyone in the room is ready, or as many as your game takes. With fewer, the host can start it. Guests can join a room. Everyone selected for a round has one minute to connect.
 
 <a id="cloudflare-server"></a>
 
@@ -413,7 +413,7 @@ JSON · result body
 
 Players see results in the room and in their play history. Only results your server reports count, never scores sent from the browser.
 
-The game stays open after the result, so show a final screen: who won and the score. The results and the rematch button are under the game, on the same page. A rematch opens your game again with a new session.
+The game stays open after the result, so show a final screen: who won and the score. Playroom shows **Play again** above the game, also in full screen, and the results under it. When the players press it, your game opens again with a new session.
 
 <a id="leaderboards"></a>
 

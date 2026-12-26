@@ -173,7 +173,7 @@ Set a public WSS or HTTPS server URL and player limits within 2–8 in Multiplay
 
 Expose HTTPS `GET /playroom/health` below the configured server base path. Return HTTP 200 with `{"ok":true}` within five seconds without a redirect. Use **Check server now** within 15 minutes before submission. The reviewed addresses and limits apply to that release.
 
-The host counts as ready. Guests may participate. Selected players have one minute to connect. A rematch needs the same players present and ready. Treat a rematch as a fresh session.
+A round starts by itself when everyone in the room is ready, or as many as the game takes; with fewer, the host can start it. Guests may participate. Selected players have one minute to connect. Treat a rematch as a fresh session.
 
 ### Client launch
 
@@ -298,7 +298,7 @@ HTTP 200 with `recorded: true` confirms recording. An identical retry can return
   - Unity: the Playroom template fills the frame. Give each Canvas a Canvas Scaler set to Scale With Screen Size and anchor controls to their corners. Never cache `Screen.width` or `Screen.height`.
   - Godot: keep Canvas Resize Policy on Adaptive, stretch mode `canvas_items`, and aspect `expand` with anchored `Control` nodes, or `keep` for a fixed shape. For custom layout connect `get_viewport().size_changed`.
   - Phaser: `Phaser.Scale.FIT` for a fixed shape. Use `Phaser.Scale.RESIZE` and lay controls out in the `resize` event when FIT makes them too small to press.
-- **End of a round** — The game stays open after the server reports a result. Show a final screen with the outcome and accept no more moves. Playroom shows the results and the rematch button under the game. A rematch loads the game again with a new session.
+- **End of a round** — The game stays open after the server reports a result. Show a final screen with the outcome and accept no more moves. Playroom shows Play again above the game, also in full screen, and the results under it. Do not add a rematch button of your own. A rematch loads the game again with a new session.
 - **External hosting** — Use a public HTTPS HTML page returning 200 within eight seconds without redirects. Use a dedicated embeddable page without X-Frame-Options and include PLATFORM in CSP frame-ancestors. Avoid reliance on third-party cookies. URL changes require resubmission.
 - **Local and private preview** — Verify absent SDK and null context, boot failure, keyboard/touch, audio and restart. Check the layout at 330×290, 360×640, 390×844, 844×390, 915×515 and 1920×1080. Confirm no missing files or unexpected network calls. In the developer console create or select the intended draft, configure controls and Progress, upload the game or specify its URL, wait for processing, then preview before submitting for review.
 - **Connected tests** — Exercise visitor, guest and signed-in contexts, empty slot, save/reload, conflict, offline timeout and denied saves. Verify party changes and removal on null. Use mocks where a live launch is unavailable and label them.
