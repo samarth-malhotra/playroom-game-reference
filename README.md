@@ -6,6 +6,7 @@ complete games to read, run and change.
 | Folder | What is in it |
 | --- | --- |
 | [docs/developer-guide.md](docs/developer-guide.md) | The whole [developer guide](https://joinplayroom.in/developers/sdk): packaging, the rules games run under, review, the SDK reference |
+| [docs/multiplayer-rooms.md](docs/multiplayer-rooms.md) | [Add Playroom to a multiplayer game](https://joinplayroom.in/developers/rooms) that already has rooms, with Unity, Photon or your own server |
 | [kits/](kits/) | What you add to your own project |
 | [games/](games/) | Complete games |
 
@@ -27,6 +28,7 @@ complete games to read, run and change.
 | [Dabu](games/dabu/) | Plain JavaScript | Cloud saves, a daily puzzle, a computer rival, matches with a friend, a match server on Cloudflare, layouts from a small phone to full screen |
 | [Star Catch](games/star-catch/) | Plain JavaScript | The smallest useful game: the player's name, one cloud save and the ready signal |
 | [Rooftop Bounce](games/rooftop-bounce/) | Unity | The Unity kit, a cloud save and the party in a room |
+| [Rooms with friends](games/rooms-with-friends/) | Unity | Rooms of your own with Unity sessions, and Playroom's invitations, friends and chat around them. Not built in Unity yet |
 | [Petal Post](games/petal-post/) | Godot 4 | The Godot add-on, unlocks kept in a cloud save and the party in a room |
 
 Two more are inside the kits: a real-time race, [Lantern Dash](kits/test-tool/lantern-dash/), and
@@ -52,6 +54,6 @@ table above. Never commit server keys, `.env` files or built ZIPs.
 
 ## What is copied from Playroom
 
-`docs/`, `kits/`, `games/star-catch/`, `games/rooftop-bounce/` and `games/petal-post/` are made from Playroom's own files,
+`docs/`, `kits/`, `games/star-catch/`, `games/rooftop-bounce/`, `games/rooms-with-friends/` and `games/petal-post/` are made from Playroom's own files,
 so they match the website. A change made here is lost at the next export. Limits in the guide can change: the
 [website](https://joinplayroom.in/developers/sdk) has the current ones.

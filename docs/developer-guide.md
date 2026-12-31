@@ -212,7 +212,7 @@ Playroom checks the address when you submit, and about once a day while the game
 
 ### Private preview
 
-Once a ZIP build is prepared, **Preview game** runs the exact uploaded files under the same rules as players, for five minutes, visible only to you. You can start 10 previews an hour. Check that it loads, fits the frame, takes input and plays sound after a tap. The SDK is not connected in preview: `init()` returns `null`, so this is also a test of your game without Playroom. Cloud saves can only be tested on a published release.
+Once a ZIP build is prepared, **Preview game** runs the exact uploaded files under the same rules as players, for five minutes, visible only to you. You can start 10 previews an hour. Check that it loads, fits the frame, takes input and plays sound after a tap. The SDK answers with a test player: saves last until you close the preview, and the list under the game shows which calls your build made. You can also send it a test invitation. Before you upload, do the same with a game on your own computer on [Test on your computer](https://joinplayroom.in/developers/test).
 
 ### Submit for review
 
@@ -319,9 +319,19 @@ What init() resolves with
 - `player.id` is different in every game, so it cannot be used to follow a player across games. Use it to tell players apart, for example in a room.
 - `room` is set when the game was started from a Playroom room: use it to show the party and who is host. When someone joins or leaves, `on("room")` delivers the new list. Your own server synchronises the game.
 
+<a id="own-rooms"></a>
+
+### Rooms your game runs itself
+
+Your game already has rooms, for example with Unity, Photon or your own server? Keep them, with your matchmaking and your sign-in. Three calls tell Playroom which room the player is in, and Playroom adds an Invite button, the friends who are online, invitations inside other games, and a chat.
+
+It is all on one page: [Add Playroom to a multiplayer game](https://joinplayroom.in/developers/rooms).
+
 <a id="multiplayer"></a>
 
 ### Multiplayer rooms
+
+This is for a game whose rounds Playroom starts on your match server.
 
 In the draft’s Multiplayer step, enter your public WSS or HTTPS server address, choose 2–8 players and create a server key. Copy it once into your server’s secret store. Keep it out of the build and logs. Changing the key invalidates the previous credential.
 
@@ -481,6 +491,14 @@ Player, saves, rooms, multiplayer, copy and paste. Includes the Playroom templat
 ZIP · Unity 2021.3 or newer
 
 [Download Unity kit](https://joinplayroom.in/sdk/v1/kits/playroom-unity.zip)[Starter game](https://joinplayroom.in/sdk/v1/kits/playroom-unity-starter.zip)
+
+### Unity: rooms with friends
+
+A small Unity project whose rooms are Unity sessions, with Playroom's invitations, friends and chat around them. For a game that runs its own rooms.
+
+ZIP · Unity 6 · needs a Unity project ID
+
+[Download Unity rooms sample](https://joinplayroom.in/sdk/v1/kits/playroom-unity-rooms.zip)
 
 ### Godot 4
 
@@ -669,17 +687,25 @@ connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 
 | Call | What it does |
 | --- | --- |
-| `init({ timeout }?)` | Connects to Playroom and resolves with the launch context, or null when the game is not running inside a Playroom game page (opened directly, or in private preview). Waits up to timeout ms (default 8000, between 1000 and 60000). Calling it again returns the same context. |
+| `init({ timeout }?)` | Connects to Playroom and resolves with the launch context, or null when the game is not running inside a Playroom game page (opened directly). Waits up to timeout ms (default 8000, between 1000 and 60000). Calling it again returns the same context. |
 | `context, player, room` | The context from init and its player and room, or null before init. |
 | `session()` | After init(), request your multiplayer launch. Resolves to null outside a round or when no unused seat remains; context.round tells you which. Handle a rejected promise by offering a return to the room. |
 | `connectMatch(callback)` | Optional. Takes the seat and connects to your match server if it follows the reference seat protocol, and reconnects after a drop. Calls back with connected, message, reconnecting or closed. Returns { send(text), close() }. |
 | `available` | true once connected to Playroom. |
-| `version` | The SDK version, currently 1.6.0. See section 14 for changes. |
+| `version` | The SDK version, currently 1.7.0. See section 14 for changes. |
 | `loading(progress)` | Optional. Reports loading progress from 0 to 1 while assets load. |
 | `ready()` | Call once, when the player can first interact. Playroom uses it to measure launch success. |
 | `error(code)` | Call when the game cannot continue, with a short code of your own such as webgl_unavailable (64 characters at most, no player data). The player sees that something went wrong. |
 | `crash(error)` | Adds an error you caught to your game's Crashes list. The player sees nothing. Uncaught errors get there by themselves. |
 | `on("room", callback)` | Calls back with the new room whenever someone joins or leaves (null if the player left the room or it closed). Returns a function that unsubscribes. |
+| `lobby.set(id, { max, joinable, data, key }?)` | For a game that runs its own rooms: the player is in this room of yours. Friends can then be invited to it. data is up to 4 KB of JSON for whoever joins. Resolves with { member, key }, or with member: false and a reason: key_needed, left (the player left while it was asked), not_signed_in. Call it whenever something changes; the same call again costs nothing. |
+| `lobby.leave()` | The player left your room. |
+| `lobby.invite()` | Opens Playroom's invite list over the game. Resolves with false when the player is in no room. |
+| `lobby.pauseInvites(on)` | No invitations over the game until you call it with false, for example during a race. |
+| `on("join", callback), context.join` | Where an invitation leads: { room, data, key }. In the context when it opened the game, as an event when the player accepted one while playing. |
+| `on("chat", callback), context.chat` | Whether Playroom shows a chat beside the game. |
+| `friends.list(), friends.invite(id)` | For a friends screen of your own, once the Multiplayer step allows it. The player is asked first. |
+| `auth.token()` | An OpenID Connect ID token for your own sign-in. It lasts 10 minutes; ask again when you need another. |
 | `copy(text)` | Copies text to the player's clipboard. Call it from a click or a key press. Resolves with true when it worked. navigator.clipboard.writeText works too. |
 | `on("paste", callback)` | Gives you the text when the player presses Ctrl+V or Cmd+V outside a text field. Made for Unity and Godot, whose own fields never see a browser paste. Ordinary HTML text fields already paste by themselves. Reading the clipboard at any other time is blocked. |
 | `saves.list()` | Resolves with an array of { slot, bytes, version, updatedAt } for the slots in use. |
@@ -702,7 +728,10 @@ Failed calls reject with an `Error` whose `code` is one of these:
 | `too_large` | The saved text is over 256 KiB. |
 | `quota_full` | The player has used their 5 MiB across all games. Save less, or let them free space in My Playroom. |
 | `conflict` | Another device saved first. error.current.version holds the newer version: load it, merge, and save again with that version. |
-| `not_allowed` | An operation the SDK does not offer. |
+| `not_allowed` | An operation the SDK does not offer, or one this release was not approved for: check the Multiplayer step. |
+| `denied` | The player said no to showing their friends in this game. |
+| `room_full, room_unavailable, friend_offline` | The player or friend cannot come into this room now. Carry on with the game. |
+| `lobby_invalid` | The room's name must be 1 to 200 characters and max from 1 to 32. |
 
 <a id="troubleshooting"></a>
 
@@ -715,7 +744,7 @@ Failed calls reject with an `Error` whose `code` is one of these:
 | Godot shows a thread or SharedArrayBuffer error | Thread Support is on in the Web export preset. |
 | No sound | Start or resume audio after the first tap or key press. |
 | Keys do nothing | The frame needs focus: ask the player to click or tap the game first. |
-| init() returns null | Expected in private preview and outside Playroom. On a live game, check the script tag comes before your code and that its path is /sdk/v1/playroom.js (or the full Playroom address for external games). |
+| init() returns null | Expected outside Playroom. On a live game, check the script tag comes before your code and that its path is /sdk/v1/playroom.js (or the full Playroom address for external games). |
 | capabilities.saves is false | The player is signed out, or Playroom cloud saves is not selected under Progress for this release. |
 | External game: frame_blocked | Remove X-Frame-Options and add Playroom to frame-ancestors (section 5). |
 | Build did not pass the checks | See the reasons in section 2, then Replace build. |
@@ -735,7 +764,7 @@ Still stuck? [Contact Playroom](https://joinplayroom.in/contact) with your studi
 
 ## 14. SDK versions and upgrades
 
-The current SDK is **1.6.0**. Every 1.x release keeps the script address `/sdk/v1/playroom.js`, the message format and the calls you already use. New releases only add optional calls and fields, so ignore fields you do not recognise. Published games keep working without changes.
+The current SDK is **1.7.0**. Every 1.x release keeps the script address `/sdk/v1/playroom.js`, the message format and the calls you already use. New releases only add optional calls and fields, so ignore fields you do not recognise. Published games keep working without changes.
 
 - **Web:** the script always serves the latest 1.x release. Read `Playroom.version` to see which one loaded.
 - **Unity and Godot:** the adapter files are part of your build. They keep working until you replace them. Replace all of them together with the current downloads from section 10, and check the version in `plugin.cfg`.
@@ -743,6 +772,7 @@ The current SDK is **1.6.0**. Every 1.x release keeps the script address `/sdk/v
 
 | Version | Changes and how to upgrade |
 | --- | --- |
+| `1.7.0` | Rooms your game runs itself. lobby.set() says which of your rooms the player is in, and Playroom puts friends, invitations and chat around it; the join event and context.join bring a friend in. lobby.invite() opens Playroom's invite list and pauseInvites() keeps invitations away for a while. The chat event says whether Playroom shows a chat. friends.list() is for a friends screen of your own, and auth.token() signs players in to your own server with OpenID Connect. The SDK now also answers in private preview, with a test player. **Upgrade:** Nothing is required. Web games get 1.7 automatically. For Unity (SetLobby, JoinRequested, InviteFriends, Friends, Token) and Godot (set_lobby, join_requested, invite_friends, friends, sign_in_token), replace the adapter files with the current downloads. Choose The game runs its own rooms in the Multiplayer step before you submit. |
 | `1.6.0` | connectMatch keeps reconnecting for as long as your server holds the seat: add holdMs to its first message. context.round tells a game it was opened for a multiplayer round. Unity and Godot now load a save exactly as it was written; before, long numbers could change. An error thrown in your on() listeners or connectMatch callback now shows under Crashes. observeErrors() is deprecated and does nothing, because crashes are reported by themselves. player.avatar is gone. **Upgrade:** Web games get 1.6 automatically. For Unity and Godot, replace the adapter files with the current downloads and upload a new build. Calls to observeErrors() are harmless and can be deleted. Use error(code) when the game cannot go on. |
 | `1.5.0` | Crash reports. Uncaught errors, failed promises, lost graphics, Unity exceptions and Godot errors show under Crashes on your game's Analytics step, with the place in your code. crash(error) adds one you caught yourself. **Upgrade:** Nothing is required. Web games get 1.5 automatically, and so do Godot games for push_error(). For Unity exceptions, and for Playroom.Crash and report_crash, replace the adapter files with the current downloads and upload a new build. |
 | `1.4.0` | Copy and paste. copy(text) puts text on the player's clipboard, and the paste event hands your game what the player pastes, also in Unity and Godot. **Upgrade:** Nothing is required. Web games get 1.4 automatically, and copy buttons that use navigator.clipboard.writeText now work as they are. For Unity (Playroom.Copy, Playroom.Pasted) and Godot (copy_text, listen_for_paste, pasted), replace the adapter files with the current downloads, connect your input field and upload a new build. |

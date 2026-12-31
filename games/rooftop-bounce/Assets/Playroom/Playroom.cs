@@ -7,6 +7,12 @@
 //   Playroom.Load(1, r => { if (r.ok && r.found) Apply(r.data, r.version); });
 //   Playroom.Save(1, JsonUtility.ToJson(progress), version, r => { ... });
 //
+// A game that runs its own rooms (Unity, Photon, your own servers):
+//
+//   Playroom.JoinRequested += to => JoinMySession(to.room);
+//   Playroom.SetLobby(session.Id, maxPlayers);  // friends can come now
+//   Playroom.LeaveLobby();
+//
 // Outside a WebGL build (in the Editor) every call answers at once as if the
 // game were opened outside Playroom: no context and code "unavailable".
 using System;
@@ -23,7 +29,10 @@ public static class Playroom
         public string code;
         public Member[] members;
     }
-    [Serializable] public class Capabilities { public bool saves; }
+    [Serializable] public class Capabilities { public bool saves; public bool lobby; public bool friends; public bool auth; }
+    /// <summary>Which of your rooms the player should go to. data is your own JSON.</summary>
+    [Serializable] public class Arrival { public string room; public string key; public string data; }
+    [Serializable] public class Friend { public string id; public string name; public bool guest; public bool online; public bool here; public bool canInvite; }
     [Serializable] public class Context
     {
         public string game;
@@ -37,6 +46,13 @@ public static class Playroom
         public string theme;
         /// <summary>True when the game was opened for a multiplayer round.</summary>
         public bool round;
+        /// <summary>Set when a friend's invitation opened the game: go to join.room.</summary>
+        public Arrival join;
+        /// <summary>Players wait in a Playroom room for one of yours: make it and call SetLobby.</summary>
+        public bool party;
+        /// <summary>Whether Playroom shows a chat beside the game now.</summary>
+        public bool chat;
+        public bool HasJoin => join != null && !string.IsNullOrEmpty(join.room);
         /// <summary>False for a signed-out visitor.</summary>
         public bool HasPlayer => player != null && !string.IsNullOrEmpty(player.id);
         /// <summary>True when the game was started from a Playroom room.</summary>
@@ -60,6 +76,7 @@ public static class Playroom
         public string data;
         public int currentVersion = -1;
         public SlotInfo[] slots;
+        public Friend[] friends;
         // Session only. Keep launch credentials out of saves and logs.
         public string game;
         public int release;
@@ -82,6 +99,10 @@ public static class Playroom
     /// change colours, and "leaving" just before the game closes: save now.
     /// </summary>
     public static event Action<string> Lifecycle;
+    /// <summary>The player accepted an invitation while the game runs: leave your room and join this one.</summary>
+    public static event Action<Arrival> JoinRequested;
+    /// <summary>Playroom's chat was turned on or off.</summary>
+    public static event Action<bool> ChatChanged;
     /// <summary>Text the player pasted with Ctrl+V or Cmd+V. Add it to your focused input field.</summary>
     public static event Action<string> Pasted
     {
@@ -99,6 +120,7 @@ public static class Playroom
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern int Playroom_Match(int action, string payload);
     [DllImport("__Internal")] static extern void Playroom_Init(string receiver, int timeoutMs);
+    [DllImport("__Internal")] static extern void Playroom_Lobby(int action);
     [DllImport("__Internal")] static extern void Playroom_Ready();
     [DllImport("__Internal")] static extern void Playroom_Copy(string text);
     [DllImport("__Internal")] static extern void Playroom_ListenPaste(string receiver);
@@ -187,6 +209,32 @@ public static class Playroom
     }
 #endif
 
+    [Serializable] class Lobby { public string id; public int max; public bool joinable; public string data; public string key; }
+    /// <summary>
+    /// Says which of your rooms the player is in, so friends can be invited to it.
+    /// Call it whenever that changes. key is what the first player got in result.data;
+    /// send it to the others through your own room. data is your own JSON for whoever joins.
+    /// </summary>
+    public static void SetLobby(string id, int max = 0, bool joinable = true, string data = "", string key = "", Action<Result> done = null) =>
+        Request("lobby", 0, JsonUtility.ToJson(new Lobby { id = id, max = max, joinable = joinable, data = data, key = key }), -1, done);
+    /// <summary>The player left your room.</summary>
+    public static void LeaveLobby() => LobbyCall(0);
+    /// <summary>Opens Playroom's invite list, for an Invite button of your own.</summary>
+    public static void InviteFriends() => LobbyCall(1);
+    /// <summary>No invitations over the game, for example during a race.</summary>
+    public static void PauseInvites(bool on) => LobbyCall(on ? 2 : 3);
+    static void LobbyCall(int action)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Playroom_Lobby(action);
+#endif
+    }
+    /// <summary>Friends for a screen of your own, in result.friends. The player is asked first; "denied" when they say no.</summary>
+    public static void Friends(Action<Result> done) => Request("friends", 0, null, -1, done);
+    public static void InviteFriend(string id, Action<Result> done = null) => Request("invite", 0, id, -1, done);
+    /// <summary>An OpenID Connect token in result.data, for your own sign-in. Ask again when it expires (10 minutes).</summary>
+    public static void Token(Action<Result> done) => Request("token", 0, null, -1, done);
+
     /// <summary>After Connected, request the round once. Use the ticket only when ok and found are true.</summary>
     public static void RecoverSession(Action<Result> done) => Request("recover", 0, null, -1, done);
     public static void Session(Action<Result> done) => Request("session", 0, null, -1, done);
@@ -240,6 +288,17 @@ public static class Playroom
         {
             if (Current != null) Current.theme = theme;
             Lifecycle?.Invoke("theme");
+        }
+        void OnPlayroomJoin(string json)
+        {
+            var to = JsonUtility.FromJson<Arrival>(json);
+            if (Current != null) Current.join = to;
+            JoinRequested?.Invoke(to);
+        }
+        void OnPlayroomChat(int on)
+        {
+            if (Current != null) Current.chat = on == 1;
+            ChatChanged?.Invoke(on == 1);
         }
         void OnPlayroomPaste(string text) => pasted?.Invoke(text);
         void OnPlayroomLifecycle(string name) => Lifecycle?.Invoke(name);

@@ -4,7 +4,7 @@ export function installPlayroom(
   limits                                                        ,
 ) {
   if (win.Playroom) return win.Playroom;
-  const VERSION = "1.6.0";
+  const VERSION = "1.7.0";
   let port                     = null,
     context      = null,
     waiting                      = null,
@@ -15,7 +15,7 @@ export function installPlayroom(
    ();
   const fail = (code        , extra      ) =>
     Object.assign(new Error("Playroom: " + code), { code }, extra || {});
-  function send(op        , args      ) {
+  function send(op        , args      , ms         = limits.requestMs) {
     if (!port) return Promise.reject(fail("unavailable"));
     if (pending.size >= limits.pending)
       return Promise.reject(fail("rate_limited"));
@@ -24,7 +24,7 @@ export function installPlayroom(
       const t = setTimeout(() => {
         pending.delete(id);
         no(fail("timeout"));
-      }, limits.requestMs);
+      }, ms);
       pending.set(id, { ok, no, t });
       port .postMessage({ id, op, args: args || {} });
     });
@@ -57,7 +57,7 @@ export function installPlayroom(
       const m = event.data || {};
       if (m.type === "event" && typeof m.name === "string") {
         // Playroom.context is already current when a listener looks at it.
-        if (m.name === "room" || m.name === "theme")
+        if (["room", "theme", "join", "chat"].includes(m.name))
           context = { ...context, [m.name]: m.data };
         dispatch(m.name, m.data);
         return;
@@ -76,6 +76,7 @@ export function installPlayroom(
         );
     };
     p.start();
+    if (listeners.get("join")?.size) notify("listens", { name: "join" });
   }
   const listeners = new Map                                  ();
   // Every welcome binds, not only the first: if the shell reconnects, the
@@ -131,6 +132,60 @@ export function installPlayroom(
     if (!Number.isInteger(n) || n < 1 || n > limits.slots)
       throw fail("slot_invalid");
     return n;
+  };
+  // The game runs its own rooms and says which one this player is in, so that
+  // Playroom can offer chat, faces and invitations around it. Saying the same
+  // thing again costs nothing, so a game may call set whenever it likes.
+  let said = "",
+    answer                      = null;
+  const lobby = {
+    set(id     , options      ) {
+      const room = String(id ?? ""),
+        o = options || {};
+      if (!room || room.length > limits.lobbyId)
+        return Promise.reject(fail("lobby_invalid"));
+      const args = {
+        id: room,
+        max: Number.isInteger(o.max) ? o.max : null,
+        joinable: typeof o.joinable === "boolean" ? o.joinable : null,
+        data: o.data ?? null,
+        key: typeof o.key === "string" ? o.key : null,
+      };
+      const words = JSON.stringify(args);
+      if (new TextEncoder().encode(words).length > limits.lobbyBytes)
+        return Promise.reject(fail("too_large"));
+      if (words === said && answer) return answer;
+      said = words;
+      // A player without an account plays on, without what Playroom adds.
+      const mine               = send("lobby.set", args).then(
+        (v     ) => {
+          // Asked before the player left. The next one is sent again.
+          if (v?.reason === "left" && answer === mine) said = "";
+          return v;
+        },
+        (e     ) => {
+          if (answer === mine) said = "";
+          if (["not_signed_in", "unavailable", "timeout"].includes(e.code))
+            return { member: false, reason: e.code };
+          throw e;
+        },
+      );
+      return (answer = mine);
+    },
+    leave() {
+      said = "";
+      answer = null;
+      return send("lobby.leave").catch(() => null);
+    },
+    /** Opens Playroom's invite list. Resolves with whether it could. */
+    invite: () =>
+      send("lobby.invite").then(
+        (v) => v === true,
+        () => false,
+      ),
+    pauseInvites(on          ) {
+      notify("lobby.pause", { on: on !== false });
+    },
   };
   // Optional reference protocol. Game messages stay opaque to the platform.
   // The server may say how long it holds a dropped player's seat (holdMs).
@@ -433,6 +488,7 @@ export function installPlayroom(
     on(name        , f                     ) {
       if (!listeners.has(name)) listeners.set(name, new Set());
       listeners.get(name) .add(f);
+      if (name === "join") notify("listens", { name });
       return () => listeners.get(name) .delete(f);
     },
     loading(progress        ) {
@@ -451,6 +507,17 @@ export function installPlayroom(
       options?.recover === true
         ? send("session", { recover: true })
         : send("session"),
+    lobby,
+    // Only where the studio asked for its own friends screen, and the player
+    // said yes. Ids are the game's own, never a Playroom account.
+    friends: {
+      list: () => send("friends.list", {}, limits.askMs),
+      invite: (id     ) => send("friends.invite", { id: String(id ?? "") }),
+    },
+    auth: {
+      // For a server that signs players in with OpenID Connect.
+      token: () => send("auth.token"),
+    },
     saves: {
       list: () => send("saves.list"),
       // Unity and Godot ask for the text: parsing and writing JSON again
@@ -484,4 +551,4 @@ export function installPlayroom(
   win.Playroom = api;
   return api;
 }
-export const sdkLimits = {"slotBytes":262144,"slots":3,"errorCodeLength":64,"crashMessage":300,"crashStack":2000,"crashes":10,"pasteLength":100000,"pending":16,"requestMs":10000,"helloMs":500,"initMinMs":1000,"initDefaultMs":8000,"initMaxMs":60000,"matchHoldMs":15000,"matchHoldMaxMs":600000};
+export const sdkLimits = {"slotBytes":262144,"slots":3,"errorCodeLength":64,"crashMessage":300,"crashStack":2000,"crashes":10,"pasteLength":100000,"pending":16,"requestMs":10000,"helloMs":500,"initMinMs":1000,"initDefaultMs":8000,"initMaxMs":60000,"lobbyId":200,"lobbyBytes":4096,"lobbyPlayers":32,"askMs":300000,"matchHoldMs":15000,"matchHoldMaxMs":600000};

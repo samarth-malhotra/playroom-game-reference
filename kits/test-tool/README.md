@@ -1,6 +1,6 @@
 # Playroom test tool
 
-Playroom SDK 1.6.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
+Playroom SDK 1.7.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
 
 Play your web export with saves and 2 to 4 players on your own computer, before you upload it. Nothing leaves your computer. You need Node 26.
 

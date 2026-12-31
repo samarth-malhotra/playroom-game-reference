@@ -1,4 +1,4 @@
-// Types for the Playroom SDK 1.6.0, loaded from /sdk/v1/playroom.js.
+// Types for the Playroom SDK 1.7.0, loaded from /sdk/v1/playroom.js.
 // Add this file to your project; no import is needed. window.Playroom is
 // undefined when the script did not load, so keep the optional chaining.
 // Guide: https://joinplayroom.in/developers/sdk
@@ -29,9 +29,49 @@ interface PlayroomContext {
   room: PlayroomRoom | null;
   /** True when the game was opened for a multiplayer round. */
   round: boolean;
-  capabilities: { saves: boolean };
+  capabilities: {
+    saves: boolean;
+    /** This release was approved with rooms of its own. */
+    lobby?: boolean;
+    friends?: boolean;
+    auth?: boolean;
+  };
+  /** Set when an invitation opened the game: go to this room of yours. */
+  join?: PlayroomArrival | null;
+  /** Players wait for one of your rooms: make it, then call lobby.set(). */
+  party?: boolean;
+  /** Whether Playroom shows a chat beside the game now. */
+  chat?: boolean;
   language?: string;
   theme?: "light" | "dark";
+}
+interface PlayroomArrival {
+  /** Your own name for the room, as given to lobby.set(). */
+  room: string;
+  data?: unknown;
+  /** Give it back to lobby.set() for the same room. */
+  key?: string;
+}
+interface PlayroomLobbyOptions {
+  /** The most players, 1 to 32. */
+  max?: number;
+  /** False while nobody else can come in, for example during a race. */
+  joinable?: boolean;
+  /** Up to 4 KB of JSON for whoever joins. */
+  data?: unknown;
+  /** What the first player got. Send it to the others through your room. */
+  key?: string;
+}
+interface PlayroomFriend {
+  /** The game's own id for them, the same as player.id in their game. */
+  id: string;
+  name: string;
+  avatar: unknown;
+  guest: boolean;
+  online: boolean;
+  /** Playing this game now. */
+  here: boolean;
+  canInvite: boolean;
 }
 interface PlayroomSlot {
   slot: 1 | 2 | 3;
@@ -59,7 +99,13 @@ type PlayroomErrorCode =
   | "too_large"
   | "quota_full"
   | "conflict"
-  | "not_allowed";
+  | "not_allowed"
+  | "lobby_invalid"
+  | "room_full"
+  | "room_removed"
+  | "room_unavailable"
+  | "friend_offline"
+  | "denied";
 /** What a failed call rejects with. */
 interface PlayroomError extends Error {
   code: PlayroomErrorCode;
@@ -71,6 +117,10 @@ interface PlayroomEvents {
   connected: PlayroomContext;
   theme: "light" | "dark";
   paste: string;
+  /** The player accepted an invitation: leave your room, join this one. */
+  join: PlayroomArrival;
+  /** Playroom's chat beside the game was turned on or off. */
+  chat: boolean;
   pause: null;
   resume: null;
   /** The game closes in about half a second: save now. */
@@ -122,6 +172,28 @@ interface PlayroomSDK {
    * themselves. Use error(code) when the game cannot go on.
    */
   observeErrors(): () => void;
+  /** For a game that runs its own rooms. Free to call often. */
+  lobby: {
+    /** Which of your rooms the player is in. Friends can then be invited. */
+    set(
+      id: string,
+      options?: PlayroomLobbyOptions,
+    ): Promise<{ member: boolean; key?: string; reason?: string }>;
+    leave(): Promise<unknown>;
+    /** Opens Playroom's invite list. False when the player is in no room. */
+    invite(): Promise<boolean>;
+    /** No invitations over the game until called with false. */
+    pauseInvites(on?: boolean): void;
+  };
+  /** For a friends screen of your own. The player is asked once. */
+  friends: {
+    list(): Promise<PlayroomFriend[]>;
+    invite(id: string): Promise<unknown>;
+  };
+  auth: {
+    /** An OpenID Connect token for your own sign-in. Lasts 10 minutes. */
+    token(): Promise<string>;
+  };
   saves: {
     list(): Promise<PlayroomSlot[]>;
     load<T = unknown>(

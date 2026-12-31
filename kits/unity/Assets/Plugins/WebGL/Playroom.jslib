@@ -10,6 +10,13 @@ mergeInto(LibraryManager.library, {
     var send = function (method, value) {
       SendMessage(state.target, method, JSON.stringify(value === undefined ? null : value));
     };
+    // C# has no type for a game's own data, so it travels as text.
+    var arrival = function (join) {
+      return join && { room: join.room, key: join.key || "", data: join.data == null ? "" : JSON.stringify(join.data) };
+    };
+    var shaped = function (context) {
+      return context && Object.assign({}, context, { join: arrival(context.join) });
+    };
     var sdk = window.Playroom;
     if (!sdk) return send("OnPlayroomContext", null);
     sdk.init({ timeout: timeoutMs > 0 ? timeoutMs : 8000 }).then(
@@ -18,7 +25,9 @@ mergeInto(LibraryManager.library, {
           state.listening = true;
           sdk.on("room", function (room) { send("OnPlayroomRoom", room); });
           // A connection that arrives after Init gave up.
-          sdk.on("connected", function (late) { send("OnPlayroomContext", late); });
+          sdk.on("connected", function (late) { send("OnPlayroomContext", shaped(late)); });
+          sdk.on("join", function (join) { send("OnPlayroomJoin", arrival(join)); });
+          sdk.on("chat", function (on) { SendMessage(state.target, "OnPlayroomChat", on ? 1 : 0); });
           sdk.on("theme", function (theme) {
             SendMessage(state.target, "OnPlayroomTheme", String(theme));
           });
@@ -28,7 +37,7 @@ mergeInto(LibraryManager.library, {
             });
           });
         }
-        send("OnPlayroomContext", context);
+        send("OnPlayroomContext", shaped(context));
       },
       function () { send("OnPlayroomContext", null); }
     );
@@ -58,6 +67,14 @@ mergeInto(LibraryManager.library, {
       SendMessage(state.target, "OnPlayroomPaste", text);
     });
   },
+  // action: 0 leave, 1 invite, 2 pause invitations, 3 allow them again.
+  Playroom_Lobby: function (action) {
+    var lobby = window.Playroom && window.Playroom.lobby;
+    if (!lobby) return;
+    if (action === 0) lobby.leave();
+    else if (action === 1) lobby.invite();
+    else lobby.pauseInvites(action === 2);
+  },
   Playroom_Ready: function () {
     if (window.Playroom) window.Playroom.ready();
   },
@@ -71,7 +88,8 @@ mergeInto(LibraryManager.library, {
     if (window.Playroom && window.Playroom.crash)
       window.Playroom.crash(UTF8ToString(message), UTF8ToString(stack));
   },
-  // op: "list" | "load" | "save" | "delete". expect < 0 saves unconditionally.
+  // op: "list" | "load" | "save" | "delete" | "lobby" | "friends" | "invite" |
+  // "token". expect < 0 saves unconditionally.
   Playroom_Request: function (id, op, slot, data, expect) {
     var state = window.__playroomUnity || {};
     var name = UTF8ToString(op);
@@ -98,6 +116,18 @@ mergeInto(LibraryManager.library, {
       else if (name === "save")
         call = sdk.saves.save(slot, UTF8ToString(data), expect >= 0 ? { expect: expect } : undefined);
       else if (name === "delete") call = sdk.saves.delete(slot);
+      else if (name === "lobby") {
+        var room = JSON.parse(UTF8ToString(data));
+        call = sdk.lobby.set(room.id, {
+          max: room.max > 0 ? room.max : undefined,
+          joinable: room.joinable,
+          data: room.data ? JSON.parse(room.data) : undefined,
+          key: room.key || undefined
+        });
+      }
+      else if (name === "friends") call = sdk.friends.list();
+      else if (name === "invite") call = sdk.friends.invite(UTF8ToString(data));
+      else if (name === "token") call = sdk.auth.token();
       else return fail({ code: "not_allowed" });
     } catch (error) {
       return fail(error);
@@ -116,6 +146,11 @@ mergeInto(LibraryManager.library, {
           ticket: result.ticket
         });
       }
+      if (name === "lobby")
+        return reply({ ok: true, found: result.member === true, data: result.key || "", code: result.reason || "" });
+      if (name === "friends") return reply({ ok: true, found: true, friends: result || [] });
+      if (name === "invite") return reply({ ok: true, found: true });
+      if (name === "token") return reply({ ok: true, found: true, data: result });
       if (name === "list") return reply({ ok: true, slots: result || [] });
       if (!result) return reply({ ok: true, found: false, slot: slot, version: 0 });
       var out = {

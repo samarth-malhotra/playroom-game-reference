@@ -1,6 +1,6 @@
 # Playroom for Godot 4
 
-Playroom SDK 1.6.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
+Playroom SDK 1.7.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
 
 1. Copy the `addons` folder of this kit into your project.
 2. Turn on **Playroom** in Project Settings → Plugins. That adds the `Playroom` autoload.

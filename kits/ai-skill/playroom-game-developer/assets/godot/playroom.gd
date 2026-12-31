@@ -8,6 +8,12 @@
 #   r = await Playroom.save_slot(1, JSON.stringify(progress), r.version)
 #   Playroom.room_changed.connect(_on_room)    # someone joined or left
 #
+# A game that runs its own rooms:
+#
+#   Playroom.join_requested.connect(func(to): join_my_room(to.room))
+#   await Playroom.set_lobby(my_room_id, {"max": 4})  # friends can come now
+#   Playroom.leave_lobby()
+#
 # Every save call returns a Dictionary with "ok". When "ok" is false, "code"
 # says why (not_signed_in, conflict, rate_limited, quota_full, too_large,
 # timeout, unavailable, ...) and, for a conflict, "current_version" holds the
@@ -23,6 +29,11 @@ signal room_changed(room: Variant)
 signal lifecycle(kind: String)
 ## Text the player pasted with Ctrl+V or Cmd+V. Call listen_for_paste() first.
 signal pasted(text: String)
+## The player accepted an invitation while the game runs: {room, data, key}.
+## Leave your room and join this one.
+signal join_requested(to: Dictionary)
+## Playroom's chat was turned on or off.
+signal chat_changed(on: bool)
 signal _answered(id: int, result: Dictionary)
 
 ## The launch context, or {} outside Playroom (and before init answers).
@@ -60,6 +71,8 @@ func init(timeout_ms: int = 8000) -> Dictionary:
 		_sdk.on("room", _room_callback)
 		_listen("connected", _on_late_context)
 		_listen("theme", _on_theme)
+		_listen("join", _on_join)
+		_listen("chat", _on_chat)
 		for kind in ["pause", "resume", "leaving"]:
 			_listen(kind, func(_args): lifecycle.emit(kind))
 	connected.emit(context)
@@ -123,6 +136,56 @@ func listen_for_paste() -> void:
 	if _sdk != null and not _pasting:
 		_pasting = true
 		_listen("paste", func(args): pasted.emit(str(args[0])))
+
+
+## Says which of your rooms the player is in, so friends can be invited to it.
+## options: max, joinable, data (anything JSON can hold) and key. The first
+## player gets the key back; send it to the others through your own room.
+func set_lobby(id: String, options: Dictionary = {}) -> Dictionary:
+	if _sdk == null or not _sdk.available or _sdk.lobby == null:
+		return {"ok": false, "code": "unavailable"}
+	var value = _json.parse(JSON.stringify(options))
+	return await _wait(_call(_sdk.lobby.set(id, value), "value"))
+
+
+## The player left your room.
+func leave_lobby() -> void:
+	if _sdk != null and _sdk.lobby != null:
+		_sdk.lobby.leave()
+
+
+## Opens Playroom's invite list, for an Invite button of your own.
+func invite_friends() -> void:
+	if _sdk != null and _sdk.lobby != null:
+		_sdk.lobby.invite()
+
+
+## No invitations over the game, for example during a race.
+func pause_invites(on: bool) -> void:
+	if _sdk != null and _sdk.lobby != null:
+		_sdk.lobby.pauseInvites(on)
+
+
+## Friends for a screen of your own, in "friends". The player is asked first;
+## "code" is "denied" when they say no.
+func friends() -> Dictionary:
+	if _sdk == null or not _sdk.available or _sdk.friends == null:
+		return {"ok": false, "code": "unavailable"}
+	return await _wait(_call(_sdk.friends.list(), "friends"))
+
+
+func invite_friend(id: String) -> Dictionary:
+	if _sdk == null or not _sdk.available or _sdk.friends == null:
+		return {"ok": false, "code": "unavailable"}
+	return await _wait(_call(_sdk.friends.invite(id), "value"))
+
+
+## An OpenID Connect token in "token", for your own sign-in. Ask again when it
+## expires (10 minutes). Never log or save it.
+func sign_in_token() -> Dictionary:
+	if _sdk == null or not _sdk.available or _sdk.auth == null:
+		return {"ok": false, "code": "unavailable"}
+	return await _wait(_call(_sdk.auth.token(), "token"))
 
 
 ## After init, request the round once. Never log or persist the ticket.
@@ -208,6 +271,11 @@ func _finish(id: int, op: String, ok: bool, value) -> void:
 	elif op == "context":
 		var parsed = _parse(value)
 		result["value"] = parsed if parsed is Dictionary else {}
+	elif op == "token":
+		result["token"] = str(value)
+	elif op == "friends":
+		var list = _parse(value)
+		result["friends"] = list if list is Array else []
 	elif op == "session":
 		result["found"] = value != null
 		if value != null:
@@ -248,6 +316,18 @@ func _on_late_context(args: Array) -> void:
 func _on_theme(args: Array) -> void:
 	context["theme"] = str(args[0])
 	lifecycle.emit("theme")
+
+
+func _on_join(args: Array) -> void:
+	var to = _parse(args[0])
+	if to is Dictionary:
+		context["join"] = to
+		join_requested.emit(to)
+
+
+func _on_chat(args: Array) -> void:
+	context["chat"] = args[0] == true
+	chat_changed.emit(args[0] == true)
 
 
 func _on_room(args: Array) -> void:

@@ -5,13 +5,13 @@ description: Integrate or troubleshoot Playroom V2 browser games built with Godo
 
 # Playroom game developer
 
-SDK 1.6.0 · 25 December 2026 · [Developer guide and current limits](https://joinplayroom.in/developers/sdk)
+SDK 1.7.0 · 30 December 2026 · [Developer guide and current limits](https://joinplayroom.in/developers/sdk)
 
 ## Start with the project
 
 1. Inspect the engine version, boot scene or HTML entry, export preset, save format and existing networking. Identify whether the target is a hosted ZIP or an external HTTPS page. Keep the game's controls, rules and art intact.
 2. Choose the engine setup below. Keep Playroom behind one adapter per game. Start assets and SDK initialization concurrently where possible. Preserve a playable offline or practice path where the game supports it. For multiplayer-only builds show a clear return-to-room state when no seat exists.
-3. Implement only requested features. Use the public browser API and the two documented server callbacks. Playroom owns room creation, invitations, matchmaking and readiness. Game code owns simulation, state synchronization, input validation and scoring. Avoid inventing lobby, chat, payment, leaderboard-write or database APIs.
+3. Implement only requested features. Use the public browser API and the two documented server callbacks. Playroom owns room creation, invitations, matchmaking and readiness, unless the game runs its own rooms (see below). Game code owns simulation, state synchronization, input validation and scoring. Avoid inventing chat, payment, leaderboard-write or database APIs.
 4. Provide changed files, draft settings, tests passed and any unverified live steps. Keep upload, publication, key rotation and destructive operations under developer control.
 
 `PLATFORM` below is `https://joinplayroom.in`. Match the SDK, ticket issuer, keys and server callbacks to that same deployment. Check its `/developers/sdk#versions` for the release history and upgrade steps, and `#reference` for the calls, before targeting another version. Every 1.x release is additive. Replace all Unity or Godot adapter files together.
@@ -111,7 +111,7 @@ Use `List(done)`, `Load(slot, done)`, `Save(slot, JsonUtility.ToJson(state), exp
 
 All members below belong to `window.Playroom`. Handle a missing script in standalone tests.
 
-- `version` is the SDK string. `available` indicates an active connection. `await init({ timeout: 8000 })` takes optional milliseconds (1,000–60,000) and resolves to context or null. Reuse the connection. Direct runs and private preview may have no context.
+- `version` is the SDK string. `available` indicates an active connection. `await init({ timeout: 8000 })` takes optional milliseconds (1,000–60,000) and resolves to context or null. Reuse the connection. Direct runs have no context. Private preview answers with a test player.
 - `context` contains `game` (game UUID), `release` (number), `player`, `room`, `round` (boolean), `capabilities.saves` (boolean). `round` is true when the game was opened for a multiplayer round: only then connect to a match server. In Unity read `Playroom.Current.round`, in Godot call `Playroom.in_round()`. `player` and `room` are also direct getters. Both can be null.
 - `player` has `id` scoped to this game, `name` and `guest`. Signed-out visitors have no player. Guests have an identity. Render names as text. Never use a display name as an ID.
 - `room` is `{code, members:[{id,name,host}]}`. Render the initial snapshot and subscribe with `const off = sdk.on("room", callback)`. Each update replaces the roster. Clear it on null and call `off()` on teardown. Party membership alone grants no gameplay seat.
@@ -156,6 +156,33 @@ Handle thrown validation errors and rejected calls via `error.code`. Typical rec
 - `timeout` (10 seconds) leaves the outcome unknown. Read back before retrying. For `unavailable` or `not_signed_in`, retain local session state and communicate unsaved status.
 - `rate_limited` means back off and combine work. The SDK caps pending calls at 16 and the parent bridge handles up to 8 concurrently. For `too_large` or `quota_full`, shrink the payload or ask the player to manage storage.
 - `slot_invalid`, `save_invalid` and `not_allowed` require correcting the request or configuration. Handle serialization exceptions separately.
+
+## A game that runs its own rooms
+
+The whole integration is on one page: PLATFORM`/developers/rooms`. A complete Unity project with Unity sessions is at PLATFORM`/sdk/v1/kits/playroom-unity-rooms.zip`.
+
+Use this when the game already has rooms, sessions or matchmaking, for example Unity Gaming Services, Photon or its own server. Keep them. Choose **The game runs its own rooms** in the Multiplayer step. Playroom then adds friends, invitations and chat. Never add a Playroom match server, ticket or `session()` to such a game.
+
+1. After `init()`, look where the player should go. `context.join` is `{room,data,key}` when an invitation opened the game. `context.party` is true for the host of a Playroom room that has no room of yours yet: make one, for example named `context.room.code`.
+2. Subscribe to `join` once, before `init()`. It comes when the player accepts an invitation while the game runs: leave the current room and enter `to.room`. The page does not load again.
+3. Whenever the player is in a room, call `lobby.set(id, { max, joinable, data, key })`. `id` is 1 to 200 characters. Repeat it when something changes. The first player gets `key` back: send it to the others through your own room and pass it in their call, or they see no chat. Set `joinable: false` while nobody can come in.
+4. When the player leaves, call `lobby.leave()`.
+
+| Engine | In a room                                  | Accepted invitation                                         | Left                     | Own Invite button           |
+| ------ | ------------------------------------------ | ----------------------------------------------------------- | ------------------------ | --------------------------- |
+| Web    | `Playroom.lobby.set(id, { max: 4 })`       | `Playroom.on("join", (to) => enter(to.room))`               | `Playroom.lobby.leave()` | `Playroom.lobby.invite()`   |
+| Unity  | `Playroom.SetLobby(id, 4)`                 | `Playroom.JoinRequested += to => Enter(to.room)`            | `Playroom.LeaveLobby()`  | `Playroom.InviteFriends()`  |
+| Godot  | `await Playroom.set_lobby(id, {"max": 4})` | `Playroom.join_requested.connect(func(to): enter(to.room))` | `Playroom.leave_lobby()` | `Playroom.invite_friends()` |
+
+`lobby.set` resolves with `{member:false, reason}` for a visitor without an account, without a key, or offline: the game goes on. The reason `left` means that the player left, or went to a friend, while it was asked. A published game whose Multiplayer step does not say that it runs its own rooms gets `not_allowed`, and its studio a notification: players can play but not invite. With Unity Multiplayer Services use `CreateOrJoinSessionAsync(id, options)` with the same id for everyone. On the web Unity Transport needs **Use WebSockets**.
+
+`lobby.pauseInvites(true)` keeps invitations away, `false` allows them. `on("chat", callback)` says whether Playroom shows a chat: hide or show a chat of your own by it.
+
+**Friends on a screen of your own** are optional. Only if the developer wants them: turn the setting on, call `friends.list()` on a button press, handle `denied`, and invite with `friends.invite(id)`. Unity `Playroom.Friends(r => …)`, Godot `await Playroom.friends()`.
+
+**Signing in to your own server** is optional. `auth.token()` gives an OpenID Connect ID token for ten minutes. The server verifies it with an OpenID library: RS256 keys through `PLATFORM/.well-known/openid-configuration`, exact `iss=PLATFORM`, `aud` equal to the client ID from the Multiplayer step, and `exp`. Use `sub` as the player ID. Never log or store the token. Unity `Playroom.Token(r => r.data)` with `SignInWithOpenIdConnectAsync`, Godot `await Playroom.sign_in_token()`.
+
+Test on `PLATFORM/developers/test` with the game running on your computer, then in private preview: both list the calls the build made and can send a test invitation.
 
 ## Developer-hosted multiplayer
 
@@ -293,7 +320,7 @@ HTTP 200 with `recorded: true` confirms recording. An identical retry can return
 ## Export and verification
 
 - **Hosted ZIP** — Test over HTTP and archive the export contents with one root `index.html` or `index.htm`. Use relative case-sensitive paths except `/sdk/v1/playroom.js`. Avoid nested archives, encrypted ZIPs, `.unityweb`, base tags, frames, object/embed, srcdoc, srcset and meta refresh. An organization also has a total storage limit and a daily limit for replacing a game's ZIP. The upper ceilings are 50 MB ZIP, 250 MB unpacked, 1,500 files, 16 folders deep and 240 bytes per path. Confirm current limits and file extensions at `/developers/sdk#build` before packaging.
-- **Sandbox** — Bundle fonts, scripts and media locally. Playroom hosts the game files only and never runs a game server. No CDNs, analytics, ads, browser storage, workers, threads, dynamic eval, popups or native dialogs. Private preview can access only build resources and the SDK. Published multiplayer can reach the reviewed game server origin. Images and media may use blob URLs the game made. Workers may not. Resume sound on player input. Respect focus and orientation, and follow Frame and layout below. Declare motion or compass if needed. Camera, mic and location are blocked.
+- **Sandbox** — Bundle fonts, scripts and media locally. Playroom hosts the game files only and never runs a game server. No CDNs, analytics, ads, browser storage, workers, threads, dynamic eval, popups or native dialogs. Private preview can access only build resources and the SDK, or any HTTPS and WSS server once the draft says the game runs its own rooms. Published multiplayer can reach the reviewed game server origin. Images and media may use blob URLs the game made. Workers may not. Resume sound on player input. Respect focus and orientation, and follow Frame and layout below. Declare motion or compass if needed. Camera, mic and location are blocked.
 - **Frame and layout** — Size the game to its frame, never to the screen, and lay it out again on every resize without restarting. The frame changes during play: page, Theatre, Fullscreen, a turned phone, and the room's chat opening beside or below the game. Support everything from about 330×290 CSS pixels (a small phone with the chat open) to a full desktop screen. Prefer container queries or the measured frame to device checks. Buttons and scores must not clip or overlap at any of these sizes. In Fullscreen keep the top right corner free for Playroom's Exit fullscreen button and the middle of the right edge for the chat marker, so put pause at the top left.
   - Unity: the Playroom template fills the frame. Give each Canvas a Canvas Scaler set to Scale With Screen Size and anchor controls to their corners. Never cache `Screen.width` or `Screen.height`.
   - Godot: keep Canvas Resize Policy on Adaptive, stretch mode `canvas_items`, and aspect `expand` with anchored `Control` nodes, or `keep` for a fixed shape. For custom layout connect `get_viewport().size_changed`.
