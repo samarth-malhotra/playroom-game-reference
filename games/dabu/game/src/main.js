@@ -58,6 +58,29 @@ function saveMatch(m) {
   if (m.kind === "solo") slots.solo.save({ v: SAVE, at: Date.now(), level: m.level, state: m.state });
   if (m.kind === "daily") slots.daily.save({ v: SAVE, date: m.date, state: m.state });
 }
+/* ---- ads: between two games, and for a hint when the player asks ---- */
+
+let ad = false; // one is on its way or showing: the game waits
+let finished = false; // a game ended since Dabu was opened
+async function showAd(kind) {
+  ad = true;
+  const seen = await platform.showAd(kind).catch(() => false);
+  ad = false;
+  return seen;
+}
+/** Offers a hint for this turn if Playroom has an ad and there is a word to show. Not for today's cloth, which is the same for everyone. */
+async function offerHint() {
+  const m = match;
+  const { state } = m;
+  m.idea = null;
+  if (m.kind !== "solo" || m.over || state.turn !== m.seat) return;
+  if (!(await platform.adReady("reward").catch(() => false)) || match !== m || m.state !== state) return;
+  const idea = chooseMove(state, m.seat, "medium");
+  if (!idea.length) return;
+  m.idea = idea;
+  paint();
+}
+
 const flushSaves = () => Object.values(slots).forEach((slot) => void slot.flush());
 
 /* ---- dialogs ---- */
@@ -111,6 +134,7 @@ function openMatch(next) {
   paint();
   roomDialog();
   if (match.kind !== "room" && !match.over && match.state.turn !== match.seat) rivalTurn();
+  else void offerHint();
 }
 const secondsLeft = () => Math.max(0, Math.ceil((match.deadline - performance.now()) / 1000));
 
@@ -148,6 +172,7 @@ function paint() {
   $("[data-do=submit]").disabled = !myTurn() || picked.length < 2;
   $("[data-do=clear]").disabled = !myTurn() || !picked.length;
   $("[data-do=pass]").disabled = !myTurn();
+  $("[data-do=hint]").hidden = !match.idea || !myTurn();
   $(".log ol").innerHTML = screens.log(match);
 }
 const COLOURS = ["var(--cloth)", "var(--indigo)", "var(--haldi)"];
@@ -212,6 +237,7 @@ function playLocal(tiles) {
   saveMatch(match);
   if (match.over) return finish();
   if (state.turn !== match.seat) rivalTurn();
+  else void offerHint();
 }
 function rivalTurn() {
   after(1300, () => {
@@ -233,6 +259,7 @@ function finish() {
   const m = match;
   if (m.counted) return;
   m.counted = true;
+  finished = true;
   const [a, b] = screens.tally(m);
   const word = screens.longestWord(m);
   saveProfile({
@@ -358,7 +385,9 @@ const actions = {
   },
   continue: () => openMatch(solo),
   new: () => dialog("level", Boolean(solo)),
-  level(el) {
+  async level(el) {
+    closeDialog();
+    if (finished) await showAd("break");
     solo = localMatch("solo", el.dataset.level, createGame(createLetters(Math.random)));
     saveMatch(solo);
     openMatch(solo);
@@ -390,6 +419,28 @@ const actions = {
     saveProfile({ sound: !profile.sound });
     el.setAttribute("aria-checked", profile.sound);
   },
+  hint: () => dialog("hint"),
+  async "hint-watch"() {
+    const m = match;
+    const { idea } = m;
+    const say = (note) => {
+      m.note = note;
+      paint();
+    };
+    m.idea = null;
+    m.picked = [];
+    closeDialog();
+    say(t("hint.wait"));
+    if (await showAd("reward")) {
+      m.picked = [...idea];
+      say("");
+    } else {
+      const none = t("hint.none");
+      say(none);
+      after(2500, () => m.note === none && say(""));
+    }
+    void offerHint();
+  },
   submit: () => commit([...match.picked]),
   pass: () => commit([]),
   clear() {
@@ -413,13 +464,13 @@ const actions = {
 };
 root.addEventListener("click", (event) => {
   const el = event.target.closest("[data-do], [data-picked], .match [data-tile]");
-  if (!el || el.disabled) return;
+  if (!el || el.disabled || ad) return;
   if (el.dataset.do) actions[el.dataset.do](el);
   else if (el.dataset.picked) togglePick(match.picked[el.dataset.picked]);
   else togglePick(Number(el.dataset.tile));
 });
 addEventListener("keydown", (event) => {
-  if (event.metaKey || event.ctrlKey || event.altKey || !boardOpen()) return;
+  if (event.metaKey || event.ctrlKey || event.altKey || ad || !boardOpen()) return;
   if (event.key === "Escape") {
     if (open === "pause") closeDialog();
     else if (!open) match.picked.length && myTurn() ? actions.clear() : actions.pause();
@@ -469,7 +520,7 @@ async function start() {
   platform.on("theme", setTheme);
   platform.on("pause", () => {
     flushSaves();
-    if (match && match.kind !== "room") actions.pause();
+    if (match && match.kind !== "room" && !ad) actions.pause();
   });
   platform.on("leaving", flushSaves);
   platform.on("room", () => !match && !open && $(".home") && goHome());

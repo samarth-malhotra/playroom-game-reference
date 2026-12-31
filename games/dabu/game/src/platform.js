@@ -13,6 +13,9 @@ export const platform = {
   get room() { return sdk?.room ?? null; },
   get player() { return sdk?.player ?? null; },
   get canSave() { return Boolean(sdk?.context?.capabilities?.saves); },
+  // Ads (SDK 1.8). Playroom decides whether one comes: never in a room, and never too soon. Both answer false without.
+  adReady: async (kind) => (await sdk?.ads?.ready(kind)) === true,
+  showAd: async (kind) => (await sdk?.ads?.show(kind)) === true,
   copy: async (text) => {
     if (sdk?.available) return sdk.copy(text);
     return navigator.clipboard.writeText(text).then(() => true, () => false);

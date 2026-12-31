@@ -11,8 +11,8 @@ const html = (await readFile(path("game/index.html"), "utf8")).replace(/<script.
 export const PLAYERS = ["me", "friend"];
 export const LETTERS = "wordsabcdefghijklmnopqrst";
 
-/** Opens the game in a round. `server` plays the match server's side of each connection. */
-export async function openRound(t, { fastPing = false, slowSaves = false } = {}) {
+/** Opens the game in a round, or for solo play. `server` plays the match server's side of each connection. */
+export async function openRound(t, { fastPing = false, slowSaves = false, round = true, ads } = {}) {
   const errors = [];
   const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://game.test/" });
   const { window } = dom;
@@ -21,10 +21,11 @@ export async function openRound(t, { fastPing = false, slowSaves = false } = {})
   const context = {
     player: { id: "me", name: "Meera" },
     room: { code: "r", members: PLAYERS.map((id) => ({ id, name: id === "me" ? "Meera" : "Kabir" })) },
-    round: true,
+    round,
     capabilities: { saves: slowSaves },
   };
   const links = [];
+  const listeners = {};
   const { setInterval } = window;
   if (fastPing) window.setInterval = (action, ms) => setInterval(action, ms === 10_000 ? 20 : ms);
   Object.assign(window, {
@@ -35,7 +36,8 @@ export async function openRound(t, { fastPing = false, slowSaves = false } = {})
       available: true, context, player: context.player, room: context.room,
       init: async () => context,
       loading() {}, ready() {}, error: (code) => errors.push(code), crash: (error) => errors.push(error.message),
-      on: () => () => {},
+      on: (event, callback) => (listeners[event] = callback),
+      ads,
       saves: { load: () => new Promise(() => {}), save: () => new Promise(() => {}) },
       connectMatch(callback) {
         const link = { sent: [], open: true };
@@ -65,9 +67,11 @@ export async function openRound(t, { fastPing = false, slowSaves = false } = {})
     }
     throw Error(`Never happened: ${what}. Page: ${$("#game").textContent.slice(0, 200)}. Errors: ${errors}`);
   };
-  await until(() => links.length);
+  await until(() => (round ? links.length : $(".how, .home")));
   return {
-    $, until, errors, links,
+    $, until, errors, links, window,
+    /** An event from Playroom, such as pause. */
+    says: (event) => listeners[event]?.(),
     get server() { return links.at(-1); },
     text: () => $("#game").textContent,
     title: () => $(".sheet h2")?.textContent ?? $("h2")?.textContent,

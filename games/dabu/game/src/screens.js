@@ -43,7 +43,7 @@ export function match({ state, seat, names }) {
   const player = (c) => `<section class="pl" id="pl${c}"><span class="av o${c}">${initial(names[c - 1])}</span><div><strong>${c === 1 ? t("you") : escape(names[1])}</strong><em></em></div><div class="sc"><span></span><small></small></div></section>`;
   return `<button class="icon pause" data-do="pause" aria-label="${t("pause")}"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <div class="match"><div class="side">${player(2)}${player(1)}</div><div class="tray" aria-live="polite"></div>${board(state, seat)}
-  <div class="act">${button("submit", t("play"))}${button("clear", t("clear"), "alt")}${button("pass", t("pass"), "alt")}</div>
+  <div class="act">${button("submit", t("play"))}${button("clear", t("clear"), "alt")}${button("pass", t("pass"), "alt")}${button("hint", t("hint"), "alt", "hidden")}</div>
   <section class="log"><h3>${t("log")}</h3><ol></ol></section></div>`;
 }
 export const log = ({ state, seat }) =>
@@ -75,6 +75,7 @@ export const EXAMPLE_PICK = [10, 9, 0, 8];
 
 export const dialog = {
   pause: (m, sound) => `<h2>${t("paused")}</h2><div class="row"><span id="sound">${t("sound")}</span><button class="sw" role="switch" aria-labelledby="sound" aria-checked="${sound}" data-do="sound"></button></div>${button("resume", t("resume"))}${button("how", t("how"), "alt")}${m.kind === "room" ? button("ask-leave", t("leave"), "alt") : button("home", t("save.home"), "alt")}`,
+  hint: () => `<h2>${t("hint.title")}</h2><p>${t("hint.text")}</p>${button("hint-watch", t("hint.watch"))}${button("close", t("stay"), "alt")}`,
   leave: (name) => `<h2>${t("leave.title")}</h2><p>${t("leave.text", { name: escape(name) })}</p>${button("resume", t("stay"))}${button("leave", t("leave"), "alt")}`,
   level: (replaces) => `<h2>${t("new")}</h2><p>${t("new.text")} ${replaces ? t("new.replace") : ""}</p>${["easy", "medium", "hard"].map((l) => button("level", t(l), l === "medium" ? "" : "alt", `data-level="${l}"`)).join("")}${button("close", t("cancel"), "alt plain")}`,
   joining: (name) => `<div class="spin"></div><h2>${t("join.title", { name: escape(name) })}</h2><p>${t("join.text")}</p>${button("leave", t("leave"), "alt")}`,

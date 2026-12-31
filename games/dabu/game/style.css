@@ -119,3 +119,5 @@ h1,h2,p{margin:0}h2{font:400 34px/1.05 Yatra,serif}
 .tray{margin-bottom:8px;gap:2px}.tray button,.tray .r{height:34px;font-size:18px}.tray p{font-size:14px;line-height:1.15}
 .act .btn{min-height:44px}
 }
+/* Four buttons in a row on the narrowest phones. */
+@container game (max-width:350px){.act{gap:6px}.act .btn{padding:0 9px}}

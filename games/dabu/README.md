@@ -25,7 +25,8 @@ npm test
 npm run build      # dist/game and dist/dabu.zip
 ```
 
-Needs Playroom SDK 1.6. To play two seats and test cloud saves on this computer, download Playroom's
+Needs Playroom SDK 1.6, and 1.8 for ads. When Playroom has an ad, Dabu may show one between two games against the
+computer, and offers one for a hint. Never in a match with a friend. Without ads nothing changes. To play two seats and test cloud saves on this computer, download Playroom's
 [test tool](https://joinplayroom.in/sdk/v1/kits/playroom-test-tool.zip). In its `multiplayer-server` folder run
 `npm ci --ignore-scripts`, then:
 

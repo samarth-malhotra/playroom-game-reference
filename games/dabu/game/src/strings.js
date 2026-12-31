@@ -35,6 +35,8 @@ const en = {
   "prompt": "Tap letters or type a word",
   "prompt.them": "{name} is choosing a word",
   "play": "Play word", "clear": "Clear", "pass": "Pass",
+  "hint": "Hint", "hint.title": "Want a word?", "hint.text": "Watch a short ad and we will pick a good word for you.",
+  "hint.watch": "Watch ad", "hint.wait": "Getting the ad", "hint.none": "The ad did not finish, so no word this time.",
   "log": "Words played", "log.empty": "None yet", "passed": "passed",
   "error.played": "“{word}” has already been played",
   "error.starts_played": "“{word}” is the start of “{other}”, which has been played",
