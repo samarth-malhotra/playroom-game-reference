@@ -1,6 +1,6 @@
 # Playroom for Unity
 
-Playroom SDK 1.7.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
+Playroom SDK 1.8.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
 
 1. Copy the `Assets` folder of this kit into your Unity project, next to your own `Assets`.
 2. Switch the build target to **Web**. In Player Settings → Resolution and Presentation choose the **Playroom** template.

@@ -1,6 +1,6 @@
 # Playroom for web games
 
-Playroom SDK 1.7.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
+Playroom SDK 1.8.0 · [Developer guide](https://joinplayroom.in/developers/sdk)
 
 1. Add this line to `index.html`, before your own scripts. The SDK itself is never part of your build:
 

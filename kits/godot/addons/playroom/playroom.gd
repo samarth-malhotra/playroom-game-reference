@@ -188,6 +188,26 @@ func sign_in_token() -> Dictionary:
 	return await _wait(_call(_sdk.auth.token(), "token"))
 
 
+## Whether to offer the button for a reward ("reward") or an ad between levels
+## ("break") now. Playroom decides; false when there are no ads.
+func ad_ready(kind: String = "reward") -> bool:
+	return await _ad("ready", kind)
+
+
+## Shows an ad if there is one. For "reward", true means it was seen to its end:
+## give the reward. While it shows, lifecycle says "pause", then "resume": stop
+## time and sound.
+func show_ad(kind: String = "reward") -> bool:
+	return await _ad("show", kind)
+
+
+func _ad(what: String, kind: String) -> bool:
+	if _sdk == null or not _sdk.available or _sdk.ads == null:
+		return false
+	var promise = _sdk.ads.ready(kind) if what == "ready" else _sdk.ads.show(kind)
+	return (await _wait(_call(promise, "ad"))).get("found", false)
+
+
 ## After init, request the round once. Never log or persist the ticket.
 func session(recover: bool = false) -> Dictionary:
 	if _sdk == null or not _sdk.available:
@@ -271,6 +291,8 @@ func _finish(id: int, op: String, ok: bool, value) -> void:
 	elif op == "context":
 		var parsed = _parse(value)
 		result["value"] = parsed if parsed is Dictionary else {}
+	elif op == "ad":
+		result["found"] = value == true
 	elif op == "token":
 		result["token"] = str(value)
 	elif op == "friends":

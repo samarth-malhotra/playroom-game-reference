@@ -1,4 +1,4 @@
-// Types for the Playroom SDK 1.7.0, loaded from /sdk/v1/playroom.js.
+// Types for the Playroom SDK 1.8.0, loaded from /sdk/v1/playroom.js.
 // Add this file to your project; no import is needed. window.Playroom is
 // undefined when the script did not load, so keep the optional chaining.
 // Guide: https://joinplayroom.in/developers/sdk
@@ -193,6 +193,17 @@ interface PlayroomSDK {
   auth: {
     /** An OpenID Connect token for your own sign-in. Lasts 10 minutes. */
     token(): Promise<string>;
+  };
+  /**
+   * Playroom decides whether an ad comes. Neither call fails: the answer is
+   * false when there are no ads, too soon, or during play with others. While
+   * one shows the game gets "pause", then "resume": stop time and sound.
+   */
+  ads: {
+    /** Whether to offer the button for a reward now. */
+    ready(kind: "reward" | "break"): Promise<boolean>;
+    /** "reward": true when seen to its end. "break": whether it was shown. */
+    show(kind: "reward" | "break"): Promise<boolean>;
   };
   saves: {
     list(): Promise<PlayroomSlot[]>;

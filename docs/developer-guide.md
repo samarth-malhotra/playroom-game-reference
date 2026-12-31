@@ -692,7 +692,7 @@ connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 | `session()` | After init(), request your multiplayer launch. Resolves to null outside a round or when no unused seat remains; context.round tells you which. Handle a rejected promise by offering a return to the room. |
 | `connectMatch(callback)` | Optional. Takes the seat and connects to your match server if it follows the reference seat protocol, and reconnects after a drop. Calls back with connected, message, reconnecting or closed. Returns { send(text), close() }. |
 | `available` | true once connected to Playroom. |
-| `version` | The SDK version, currently 1.7.0. See section 14 for changes. |
+| `version` | The SDK version, currently 1.8.0. See section 14 for changes. |
 | `loading(progress)` | Optional. Reports loading progress from 0 to 1 while assets load. |
 | `ready()` | Call once, when the player can first interact. Playroom uses it to measure launch success. |
 | `error(code)` | Call when the game cannot continue, with a short code of your own such as webgl_unavailable (64 characters at most, no player data). The player sees that something went wrong. |
@@ -706,6 +706,8 @@ connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 | `on("chat", callback), context.chat` | Whether Playroom shows a chat beside the game. |
 | `friends.list(), friends.invite(id)` | For a friends screen of your own, once the Multiplayer step allows it. The player is asked first. |
 | `auth.token()` | An OpenID Connect ID token for your own sign-in. It lasts 10 minutes; ask again when you need another. |
+| `ads.ready("reward")` | Whether to offer a button for a reward now. Resolves with true or false and never fails. |
+| `ads.show("reward"), ads.show("break")` | Shows an ad if there is one: for a reward after the player pressed your button, or between levels. Playroom decides whether one comes, so ask at every natural break. For a reward, true means it was seen to its end. Resolves with false without ads, in rooms or too soon, and never fails. While it shows, the game gets pause and then resume. |
 | `copy(text)` | Copies text to the player's clipboard. Call it from a click or a key press. Resolves with true when it worked. navigator.clipboard.writeText works too. |
 | `on("paste", callback)` | Gives you the text when the player presses Ctrl+V or Cmd+V outside a text field. Made for Unity and Godot, whose own fields never see a browser paste. Ordinary HTML text fields already paste by themselves. Reading the clipboard at any other time is blocked. |
 | `saves.list()` | Resolves with an array of { slot, bytes, version, updatedAt } for the slots in use. |
@@ -757,14 +759,14 @@ Still stuck? [Contact Playroom](https://joinplayroom.in/contact) with your studi
 
 - You must own or have permission for everything in your game: code, art, music, fonts and names ([Developer Agreement](https://joinplayroom.in/developer-agreement)).
 - Not allowed: sexual content, hate, harassment, real-money gambling, malware, impersonation, or trying to escape the frame ([Content & Takedown Policy](https://joinplayroom.in/content-policy)).
-- Do not collect personal data, track players, or show ads. Use the game-scoped player id only inside your game, and never ask players for their Playroom password or email.
+- Do not collect personal data, track players, or show ads of your own. Use the game-scoped player id only inside your game, and never ask players for their Playroom password or email.
 - Declare devices, controls and sensors truthfully; players rely on them.
 
 <a id="versions"></a>
 
 ## 14. SDK versions and upgrades
 
-The current SDK is **1.7.0**. Every 1.x release keeps the script address `/sdk/v1/playroom.js`, the message format and the calls you already use. New releases only add optional calls and fields, so ignore fields you do not recognise. Published games keep working without changes.
+The current SDK is **1.8.0**. Every 1.x release keeps the script address `/sdk/v1/playroom.js`, the message format and the calls you already use. New releases only add optional calls and fields, so ignore fields you do not recognise. Published games keep working without changes.
 
 - **Web:** the script always serves the latest 1.x release. Read `Playroom.version` to see which one loaded.
 - **Unity and Godot:** the adapter files are part of your build. They keep working until you replace them. Replace all of them together with the current downloads from section 10, and check the version in `plugin.cfg`.
@@ -772,6 +774,7 @@ The current SDK is **1.7.0**. Every 1.x release keeps the script address `/sdk/v
 
 | Version | Changes and how to upgrade |
 | --- | --- |
+| `1.8.0` | Ads through Playroom, for now in Playroom's own games only. ads.ready("reward") says whether to offer a button for a reward, and ads.show("reward") or ads.show("break") shows an ad if there is one. Both answer false when there is none, so a game works the same without ads. In private preview a pretend ad answers after two seconds. **Upgrade:** Nothing is required. Web games get 1.8 automatically. For Unity (AdReady, ShowAd) and Godot (ad_ready, show_ad), replace the adapter files with the current downloads. |
 | `1.7.0` | Rooms your game runs itself. lobby.set() says which of your rooms the player is in, and Playroom puts friends, invitations and chat around it; the join event and context.join bring a friend in. lobby.invite() opens Playroom's invite list and pauseInvites() keeps invitations away for a while. The chat event says whether Playroom shows a chat. friends.list() is for a friends screen of your own, and auth.token() signs players in to your own server with OpenID Connect. The SDK now also answers in private preview, with a test player. **Upgrade:** Nothing is required. Web games get 1.7 automatically. For Unity (SetLobby, JoinRequested, InviteFriends, Friends, Token) and Godot (set_lobby, join_requested, invite_friends, friends, sign_in_token), replace the adapter files with the current downloads. Choose The game runs its own rooms in the Multiplayer step before you submit. |
 | `1.6.0` | connectMatch keeps reconnecting for as long as your server holds the seat: add holdMs to its first message. context.round tells a game it was opened for a multiplayer round. Unity and Godot now load a save exactly as it was written; before, long numbers could change. An error thrown in your on() listeners or connectMatch callback now shows under Crashes. observeErrors() is deprecated and does nothing, because crashes are reported by themselves. player.avatar is gone. **Upgrade:** Web games get 1.6 automatically. For Unity and Godot, replace the adapter files with the current downloads and upload a new build. Calls to observeErrors() are harmless and can be deleted. Use error(code) when the game cannot go on. |
 | `1.5.0` | Crash reports. Uncaught errors, failed promises, lost graphics, Unity exceptions and Godot errors show under Crashes on your game's Analytics step, with the place in your code. crash(error) adds one you caught yourself. **Upgrade:** Nothing is required. Web games get 1.5 automatically, and so do Godot games for push_error(). For Unity exceptions, and for Playroom.Crash and report_crash, replace the adapter files with the current downloads and upload a new build. |

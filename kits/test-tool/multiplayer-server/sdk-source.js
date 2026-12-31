@@ -4,7 +4,7 @@ export function installPlayroom(
   limits                                                        ,
 ) {
   if (win.Playroom) return win.Playroom;
-  const VERSION = "1.7.0";
+  const VERSION = "1.8.0";
   let port                     = null,
     context      = null,
     waiting                      = null,
@@ -186,6 +186,20 @@ export function installPlayroom(
     pauseInvites(on          ) {
       notify("lobby.pause", { on: on !== false });
     },
+  };
+  // Playroom decides whether an ad comes. Neither call ever fails: false is
+  // the answer without ads, during a round with others, or too soon.
+  const ads = {
+    ready: (kind      ) =>
+      send("ads.ready", { kind }).then(
+        (v) => v === true,
+        () => false,
+      ),
+    show: (kind      ) =>
+      send("ads.show", { kind }, limits.adMs).then(
+        (v) => v === true,
+        () => false,
+      ),
   };
   // Optional reference protocol. Game messages stay opaque to the platform.
   // The server may say how long it holds a dropped player's seat (holdMs).
@@ -518,6 +532,7 @@ export function installPlayroom(
       // For a server that signs players in with OpenID Connect.
       token: () => send("auth.token"),
     },
+    ads,
     saves: {
       list: () => send("saves.list"),
       // Unity and Godot ask for the text: parsing and writing JSON again
@@ -551,4 +566,4 @@ export function installPlayroom(
   win.Playroom = api;
   return api;
 }
-export const sdkLimits = {"slotBytes":262144,"slots":3,"errorCodeLength":64,"crashMessage":300,"crashStack":2000,"crashes":10,"pasteLength":100000,"pending":16,"requestMs":10000,"helloMs":500,"initMinMs":1000,"initDefaultMs":8000,"initMaxMs":60000,"lobbyId":200,"lobbyBytes":4096,"lobbyPlayers":32,"askMs":300000,"matchHoldMs":15000,"matchHoldMaxMs":600000};
+export const sdkLimits = {"slotBytes":262144,"slots":3,"errorCodeLength":64,"crashMessage":300,"crashStack":2000,"crashes":10,"pasteLength":100000,"pending":16,"requestMs":10000,"helloMs":500,"initMinMs":1000,"initDefaultMs":8000,"initMaxMs":60000,"lobbyId":200,"lobbyBytes":4096,"lobbyPlayers":32,"askMs":300000,"adMs":200000,"matchHoldMs":15000,"matchHoldMaxMs":600000};

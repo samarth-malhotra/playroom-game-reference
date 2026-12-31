@@ -235,6 +235,17 @@ public static class Playroom
     /// <summary>An OpenID Connect token in result.data, for your own sign-in. Ask again when it expires (10 minutes).</summary>
     public static void Token(Action<Result> done) => Request("token", 0, null, -1, done);
 
+    /// <summary>
+    /// Whether to offer the button for a reward ("reward") or an ad between levels ("break") now.
+    /// Playroom decides. The answer is false when there are no ads, so the game plays on.
+    /// </summary>
+    public static void AdReady(string kind, Action<bool> done) => Request("adReady", 0, kind, -1, r => done?.Invoke(r.ok && r.found));
+    /// <summary>
+    /// Shows an ad if there is one. For "reward", true means it was seen to its end: give the reward.
+    /// While it shows, Lifecycle says "pause", then "resume": stop time and sound.
+    /// </summary>
+    public static void ShowAd(string kind, Action<bool> done) => Request("adShow", 0, kind, -1, r => done?.Invoke(r.ok && r.found));
+
     /// <summary>After Connected, request the round once. Use the ticket only when ok and found are true.</summary>
     public static void RecoverSession(Action<Result> done) => Request("recover", 0, null, -1, done);
     public static void Session(Action<Result> done) => Request("session", 0, null, -1, done);

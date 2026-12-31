@@ -89,7 +89,7 @@ mergeInto(LibraryManager.library, {
       window.Playroom.crash(UTF8ToString(message), UTF8ToString(stack));
   },
   // op: "list" | "load" | "save" | "delete" | "lobby" | "friends" | "invite" |
-  // "token". expect < 0 saves unconditionally.
+  // "token" | "adReady" | "adShow". expect < 0 saves unconditionally.
   Playroom_Request: function (id, op, slot, data, expect) {
     var state = window.__playroomUnity || {};
     var name = UTF8ToString(op);
@@ -128,6 +128,8 @@ mergeInto(LibraryManager.library, {
       else if (name === "friends") call = sdk.friends.list();
       else if (name === "invite") call = sdk.friends.invite(UTF8ToString(data));
       else if (name === "token") call = sdk.auth.token();
+      else if (name === "adReady") call = sdk.ads.ready(UTF8ToString(data));
+      else if (name === "adShow") call = sdk.ads.show(UTF8ToString(data));
       else return fail({ code: "not_allowed" });
     } catch (error) {
       return fail(error);
@@ -150,6 +152,7 @@ mergeInto(LibraryManager.library, {
         return reply({ ok: true, found: result.member === true, data: result.key || "", code: result.reason || "" });
       if (name === "friends") return reply({ ok: true, found: true, friends: result || [] });
       if (name === "invite") return reply({ ok: true, found: true });
+      if (name === "adReady" || name === "adShow") return reply({ ok: true, found: result === true });
       if (name === "token") return reply({ ok: true, found: true, data: result });
       if (name === "list") return reply({ ok: true, slots: result || [] });
       if (!result) return reply({ ok: true, found: false, slot: slot, version: 0 });

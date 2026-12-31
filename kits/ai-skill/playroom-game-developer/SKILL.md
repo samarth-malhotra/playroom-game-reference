@@ -5,7 +5,7 @@ description: Integrate or troubleshoot Playroom V2 browser games built with Godo
 
 # Playroom game developer
 
-SDK 1.7.0 · 30 December 2026 · [Developer guide and current limits](https://joinplayroom.in/developers/sdk)
+SDK 1.8.0 · 31 December 2026 · [Developer guide and current limits](https://joinplayroom.in/developers/sdk)
 
 ## Start with the project
 
@@ -184,6 +184,29 @@ Use this when the game already has rooms, sessions or matchmaking, for example U
 
 Test on `PLATFORM/developers/test` with the game running on your computer, then in private preview: both list the calls the build made and can send a test invitation.
 
+## Ads
+
+Only through Playroom, and for now only in Playroom's own games. Never add an ad SDK. Playroom decides whether an ad comes, how often and in which game, so ask at every natural break and let the game work the same when the answer is false.
+
+```js
+const ads = window.Playroom?.ads;
+// A button for a reward: show it only when an ad is waiting.
+rewardButton.hidden = !(await ads?.ready("reward"));
+rewardButton.onclick = async () => {
+  if (await ads?.show("reward")) giveExtraLife(); // seen to its end
+};
+// Between two levels, never during play.
+await ads?.show("break");
+startNextLevel();
+```
+
+- Unity: `Playroom.AdReady("reward", ready => …)` and `Playroom.ShowAd("reward", earned => …)`. Godot: `await Playroom.ad_ready("reward")` and `await Playroom.show_ad("reward")`.
+- While an ad shows the game gets `pause`, then `resume`. Stop time and all sound on `pause`; an ad must never play over the game's sound.
+- A reward stays small and inside the game: a life, a hint, a colour. Never real money, never an advantage over others, and never the only way to go on.
+- Say on the button what happens, for example "Watch an ad for an extra life".
+- There are no ads in rooms and rounds with others: both calls answer false.
+- In private preview a pretend ad answers `true` after two seconds.
+
 ## Developer-hosted multiplayer
 
 ### Configure the draft
@@ -320,7 +343,7 @@ HTTP 200 with `recorded: true` confirms recording. An identical retry can return
 ## Export and verification
 
 - **Hosted ZIP** — Test over HTTP and archive the export contents with one root `index.html` or `index.htm`. Use relative case-sensitive paths except `/sdk/v1/playroom.js`. Avoid nested archives, encrypted ZIPs, `.unityweb`, base tags, frames, object/embed, srcdoc, srcset and meta refresh. An organization also has a total storage limit and a daily limit for replacing a game's ZIP. The upper ceilings are 50 MB ZIP, 250 MB unpacked, 1,500 files, 16 folders deep and 240 bytes per path. Confirm current limits and file extensions at `/developers/sdk#build` before packaging.
-- **Sandbox** — Bundle fonts, scripts and media locally. Playroom hosts the game files only and never runs a game server. No CDNs, analytics, ads, browser storage, workers, threads, dynamic eval, popups or native dialogs. Private preview can access only build resources and the SDK, or any HTTPS and WSS server once the draft says the game runs its own rooms. Published multiplayer can reach the reviewed game server origin. Images and media may use blob URLs the game made. Workers may not. Resume sound on player input. Respect focus and orientation, and follow Frame and layout below. Declare motion or compass if needed. Camera, mic and location are blocked.
+- **Sandbox** — Bundle fonts, scripts and media locally. Playroom hosts the game files only and never runs a game server. No CDNs, analytics, ad SDKs, browser storage, workers, threads, dynamic eval, popups or native dialogs. Private preview can access only build resources and the SDK, or any HTTPS and WSS server once the draft says the game runs its own rooms. Published multiplayer can reach the reviewed game server origin. Images and media may use blob URLs the game made. Workers may not. Resume sound on player input. Respect focus and orientation, and follow Frame and layout below. Declare motion or compass if needed. Camera, mic and location are blocked.
 - **Frame and layout** — Size the game to its frame, never to the screen, and lay it out again on every resize without restarting. The frame changes during play: page, Theatre, Fullscreen, a turned phone, and the room's chat opening beside or below the game. Support everything from about 330×290 CSS pixels (a small phone with the chat open) to a full desktop screen. Prefer container queries or the measured frame to device checks. Buttons and scores must not clip or overlap at any of these sizes. In Fullscreen keep the top right corner free for Playroom's Exit fullscreen button and the middle of the right edge for the chat marker, so put pause at the top left.
   - Unity: the Playroom template fills the frame. Give each Canvas a Canvas Scaler set to Scale With Screen Size and anchor controls to their corners. Never cache `Screen.width` or `Screen.height`.
   - Godot: keep Canvas Resize Policy on Adaptive, stretch mode `canvas_items`, and aspect `expand` with anchored `Control` nodes, or `keep` for a fixed shape. For custom layout connect `get_viewport().size_changed`.
