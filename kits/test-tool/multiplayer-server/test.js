@@ -7,18 +7,28 @@ import { fixture } from "./fixture.js";
 function play(url, ticket, correct = true) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
-    let last;
+    let last,
+      answered,
+      tried = false;
     socket.on("open", () => socket.send(ticket));
     socket.on("error", reject);
     socket.on("message", (data) => {
       last = JSON.parse(data);
-      if (last.phase === "racing") {
+      // Once per gate, like a game: the server stops answering a flood.
+      if (last.phase === "racing" && last.gate !== answered) {
+        answered = last.gate;
         const { gate, lane } = last;
-        socket.send(JSON.stringify({ gate: gate - 1, lane, score: 99999 }));
-        socket.send(
-          JSON.stringify({ gate, lane: correct ? lane : (lane + 1) % 3 }),
-        );
-        socket.send(JSON.stringify({ gate, lane }));
+        const answer = JSON.stringify({
+          gate,
+          lane: correct ? lane : (lane + 1) % 3,
+        });
+        // The first gate also gets a made-up score for a gate already gone
+        // before the answer, and a second answer after it. Neither counts.
+        if (!tried)
+          socket.send(JSON.stringify({ gate: gate - 1, lane, score: 99999 }));
+        socket.send(answer);
+        if (!tried) socket.send(JSON.stringify({ gate, lane }));
+        tried = true;
       }
     });
     socket.on("close", (code) =>

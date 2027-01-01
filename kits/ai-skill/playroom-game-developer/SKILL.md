@@ -14,7 +14,7 @@ SDK 1.8.0 · 31 December 2026 · [Developer guide and current limits](https://jo
 3. Implement only requested features. Use the public browser API and the two documented server callbacks. Playroom owns room creation, invitations, matchmaking and readiness, unless the game runs its own rooms (see below). Game code owns simulation, state synchronization, input validation and scoring. Avoid inventing chat, payment, leaderboard-write or database APIs.
 4. Provide changed files, draft settings, tests passed and any unverified live steps. Keep upload, publication, key rotation and destructive operations under developer control.
 
-`PLATFORM` below is `https://joinplayroom.in`. Match the SDK, ticket issuer, keys and server callbacks to that same deployment. Check its `/developers/sdk#versions` for the release history and upgrade steps, and `#reference` for the calls, before targeting another version. Every 1.x release is additive. Replace all Unity or Godot adapter files together.
+`PLATFORM` below is `https://joinplayroom.in`. Match the SDK, ticket issuer, keys and server callbacks to that same deployment. Check its `/developers/sdk/versions` for the release history and upgrade steps, and `/developers/sdk/reference` for the calls, before targeting another version. Every 1.x release is additive. Replace all Unity or Godot adapter files together.
 
 ## Engine setup
 

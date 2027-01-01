@@ -2,35 +2,26 @@
 
 # Playroom developer guide
 
-How to get a browser game from your engine onto Playroom: access, packaging, the rules games run under, review, updates, and the optional SDK for player names and cloud saves.
-
-<a id="start"></a>
-
-## Start here
-
-Playroom hosts browser games and shows them in a protected frame on their own page, at `https://joinplayroom.in/games/your-studio/your-game`. Players can play without an account; signed-in players and Playroom guests also get favourites, rooms with friends and, if your game uses the SDK, cloud saves.
-
-There are two ways to ship a game:
-
-- **ZIP build** (recommended): you upload your engine's web export. Playroom checks it, hosts it on a separate game domain and serves it to players. Read sections 2 to 4.
-- **Externally hosted**: your game stays on your own site and Playroom frames it. Read section 5.
-
-### The whole path, in order
-
-1. Request developer access and accept the invitation.
-2. Create your studio and wait for its name to be approved (you can build drafts meanwhile).
-3. Accept the Developer Agreement.
-4. Create a draft and fill in its details.
-5. Upload a ZIP (or enter your game's address), then test it in private preview.
-6. Add a cover image and screenshots.
-7. Submit for review. A person plays it and decides.
-8. Approved games go live at once. Update them by submitting a new build.
-
-Playroom is in beta. Everything here is free; there is no revenue share and no ads. Questions: [contact Playroom](https://joinplayroom.in/contact).
+- [Get developer access](#access)
+- [Prepare a ZIP](#build)
+- [Engine settings](#engines)
+- [What a game can do](#sandbox)
+- [Host it yourself](#external)
+- [Submit and review](#review)
+- [After launch](#live)
+- [Add the SDK](#add)
+- [Downloads](#downloads)
+- [Cloud saves](#saves)
+- [Multiplayer](#multiplayer)
+- [Leaderboards](#leaderboards)
+- [SDK reference](#reference)
+- [Troubleshooting](#troubleshooting)
+- [Rules and data](#rules)
+- [SDK versions](#versions)
 
 <a id="access"></a>
 
-## 1. Get developer access
+## Get developer access
 
 Developer accounts are invite-only during the beta. A player account alone cannot publish games.
 
@@ -48,9 +39,11 @@ Each studio can start 1 new draft a week; the workspace shows how many are left.
 
 <a id="build"></a>
 
-## 2. Prepare a ZIP build
+## Prepare a ZIP
 
 Export your game for the web, test it locally with a static web server (not by opening the file), then zip the *contents* of the export folder so that `index.html` is at the top of the archive.
+
+<a id="build-limits"></a>
 
 ### Limits
 
@@ -64,15 +57,21 @@ Export your game for the web, test it locally with a static web server (not by o
 | Replacing a build | 5 times in 24 hours for each game |
 | Entry point | exactly one index.html (or index.htm) |
 
+<a id="build-file-types"></a>
+
 ### Allowed file types
 
 `html htm js mjs css json wasm data pck bin png jpg jpeg webp gif svg ico ogg mp3 wav mp4 webm txt ttf otf woff woff2 atlas xml map symbols`, plus the same files compressed as `.gz` or `.br` (for example `game.wasm.br`), which Playroom serves with the right encoding. Playroom compresses the rest for you, so exporting uncompressed files is fine. Operating-system leftovers such as `__MACOSX`, `.DS_Store` and `Thumbs.db` are removed automatically.
+
+<a id="build-paths"></a>
 
 ### How files must be referenced
 
 - Every file the page loads must be inside the ZIP and referenced with a **relative path**: `assets/hero.png`, not `/assets/hero.png` and not `https://cdn…/hero.png`. Paths are case-sensitive.
 - The single exception is the Playroom SDK, `/sdk/v1/playroom.js`.
 - HTML may not use `<base>`, `<iframe>`, `<object>`, `<embed>`, `srcdoc`, `srcset` or a meta refresh.
+
+<a id="build-processing"></a>
 
 ### Processing
 
@@ -90,23 +89,73 @@ After upload the build waits in private quarantine. Structural checks usually st
 | `root_relative_asset_requires_review` | A path starts with /, such as /assets/hero.png. Use a relative path (assets/hero.png). The only allowed root path is /sdk/v1/playroom.js. |
 | `missing_asset` | The page references a file that is not in the ZIP. Paths are case-sensitive: Hero.png and hero.png are different files. |
 | `unsupported_document_feature, unsupported_srcset` | The HTML uses &lt;base>, &lt;iframe>, &lt;object>, &lt;embed>, srcdoc, a meta refresh or srcset. Remove them; load images with a single src. |
-| `unsupported_preview_encoding` | A .unityweb file: Unity's Decompression Fallback is on. Turn it off (see Unity below). |
+| `unsupported_preview_encoding` | A .unityweb file: Unity's Decompression Fallback is on. Turn it off (see Engine settings). |
 | `unsupported_css_syntax, unsupported_css_escape` | A CSS url() uses escapes or syntax the checker cannot read safely. Write plain url("images/bg.png"). |
 | `validation_timeout, inspection_timeout` | The build took more than 30 seconds to check, usually because of thousands of small files. Bundle assets into fewer files. |
 
 To try again, upload a corrected ZIP to the same draft with **Replace build**. Need more room or more tries? Ask Playroom.
 
+<a id="engines"></a>
+
+## Engine settings
+
+<a id="engines-html5"></a>
+
+### HTML5, JavaScript and TypeScript
+
+Upload your production build (for example the `dist` folder). Set your bundler's base path to relative (Vite: `base: "./"`; webpack: `publicPath: "auto"`), bundle every dependency, and do not load scripts or fonts from CDNs.
+
+Vite
+
+```
+// vite.config.js
+export default { base: "./" };
+```
+
+<a id="engines-phaser"></a>
+
+### Phaser
+
+Build as above and include Phaser in the bundle rather than from a CDN. Use `Phaser.Scale.FIT` with `autoCenter` so the canvas fits the frame, and call `ready()` from your first interactive scene. FIT makes everything small in a narrow frame: use `Phaser.Scale.RESIZE` and place buttons in the scale manager's `resize` event if yours become hard to press.
+
+<a id="engines-unity"></a>
+
+### Unity (Web / WebGL)
+
+- Build target: Web. Use Unity 2021.3 or newer.
+- Player Settings → Publishing Settings: **Compression Format** Gzip, Brotli or Disabled; **Decompression Fallback** off (it produces `.unityweb` files, which are rejected); **Data Caching** off (the game has no browser storage).
+- Do not enable multithreading. Avoid packages that need outside network access, such as Unity Analytics or ads SDKs.
+- Frame size: the Playroom template fills the frame, while Unity's default template keeps a fixed size. On each Canvas set the **Canvas Scaler** to **Scale With Screen Size** and anchor buttons and scores to their corners. `Screen.width` and `Screen.height` change during play, so do not read them only once.
+- Zip the build folder's contents: `index.html`, `Build/` and `TemplateData/`.
+- To use the SDK, add a WebGL template and a small plug-in: the [Unity package](#downloads-unity).
+
+<a id="engines-godot"></a>
+
+### Godot 4
+
+- Rendering: Compatibility renderer. Install the matching Web export templates.
+- Export preset → Web: **Thread Support** off, **Progressive Web App** off, export as `index.html` into an empty folder.
+- Frame size: leave **Canvas Resize Policy** on Adaptive. In Project Settings → Display → Window → Stretch set **Mode** to `canvas_items`, and **Aspect** to `expand` with anchored controls, or `keep` for a game with a fixed shape.
+- To load the SDK, set **HTML → Head Include** to `<script src="/sdk/v1/playroom.js"></script>` so every export includes it, or use the [Godot add-on](#downloads-godot).
+- Zip the exported files (`index.html`, `.js`, `.wasm`, `.pck`, icons). Include Godot's licence notice.
+
+<a id="engines-other"></a>
+
+### Other engines
+
+Construct, GameMaker, Defold, PlayCanvas and others work if their web export is a static folder of the allowed file types, runs on a single thread, does not use `eval`, and does not fetch anything from the internet. Choose **Browser game** as the engine. Native executables and app store packages cannot be uploaded.
+
 <a id="sandbox"></a>
 
-## 3. What a game can do
+## What a game can do
 
-ZIP games run on a separate game domain inside a locked-down frame, so a game can never read a player's Playroom account, and one game can never touch another. Design for these rules from the start; most engines work within them with the settings in section 4.
+ZIP games run on a separate game domain inside a locked-down frame, so a game can never read a player's Playroom account, and one game can never touch another. Design for these rules from the start; most engines work within them with the right[engine settings](#engines).
 
 | Feature | In a Playroom ZIP game |
 | --- | --- |
 | Scripts and WebAssembly | Allowed, from your own files and inline. eval() and new Function() are blocked; WebAssembly compiles normally. |
 | Network | Your own files only in private preview. Published multiplayer builds may also connect to the reviewed game server origin. Keep analytics, ads, CDNs and web fonts out of the build. |
-| Storage | No cookies, localStorage, sessionStorage, IndexedDB or Cache Storage: they throw or are missing. Keep progress in memory and use SDK cloud saves (section 9). |
+| Storage | No cookies, localStorage, sessionStorage, IndexedDB or Cache Storage: they throw or are missing. Keep progress in memory and use SDK cloud saves. |
 | Workers and threads | Web Workers, SharedArrayBuffer and engine thread support are not available. Use single-threaded exports. |
 | Images, audio, video | From your files, data: URLs and blob: URLs your game makes. Workers cannot start from a blob: URL. |
 | Windows and dialogs | No pop-ups, new tabs, alert(), confirm(), prompt(), form submission or nested frames. Links to other sites will not open. |
@@ -121,44 +170,13 @@ Size the game to its frame, not to the screen, and lay it out again whenever the
 - **In a room:** the chat takes part of the space and can open at any time. On a small phone that leaves about 330 by 290 pixels. Keep the board, the score and every button usable at that size.
 - **Fullscreen:** Playroom puts its Exit fullscreen button in the top right corner, and in a room a small chat marker on the right edge. Put your pause button somewhere else, such as the top left.
 
-<a id="engines"></a>
-
-## 4. Engine settings
-
-### HTML5, JavaScript and TypeScript
-
-Upload your production build (for example the `dist` folder). Set your bundler's base path to relative (Vite: `base: "./"`; webpack: `publicPath: "auto"`), bundle every dependency, and do not load scripts or fonts from CDNs.
-
-### Phaser
-
-Build as above and include Phaser in the bundle rather than from a CDN. Use `Phaser.Scale.FIT` with `autoCenter` so the canvas fits the frame, and call `ready()` from your first interactive scene. FIT makes everything small in a narrow frame: use `Phaser.Scale.RESIZE` and place buttons in the scale manager's `resize` event if yours become hard to press.
-
-### Unity (Web / WebGL)
-
-- Build target: Web. Use Unity 2021.3 or newer.
-- Player Settings → Publishing Settings: **Compression Format** Gzip, Brotli or Disabled; **Decompression Fallback** off (it produces `.unityweb` files, which are rejected); **Data Caching** off (the game has no browser storage).
-- Do not enable multithreading. Avoid packages that need outside network access, such as Unity Analytics or ads SDKs.
-- Frame size: the Playroom template fills the frame, while Unity's default template keeps a fixed size. On each Canvas set the **Canvas Scaler** to **Scale With Screen Size** and anchor buttons and scores to their corners. `Screen.width` and `Screen.height` change during play, so do not read them only once.
-- Zip the build folder's contents: `index.html`, `Build/` and `TemplateData/`.
-- To use the SDK, add a WebGL template and a small plug-in (section 10).
-
-### Godot 4
-
-- Rendering: Compatibility renderer. Install the matching Web export templates.
-- Export preset → Web: **Thread Support** off, **Progressive Web App** off, export as `index.html` into an empty folder.
-- Frame size: leave **Canvas Resize Policy** on Adaptive. In Project Settings → Display → Window → Stretch set **Mode** to `canvas_items`, and **Aspect** to `expand` with anchored controls, or `keep` for a game with a fixed shape.
-- To load the SDK, set **HTML → Head Include** to `<script src="/sdk/v1/playroom.js"></script>` so every export includes it (section 10).
-- Zip the exported files (`index.html`, `.js`, `.wasm`, `.pck`, icons). Include Godot's licence notice.
-
-### Other engines
-
-Construct, GameMaker, Defold, PlayCanvas and others work if their web export is a static folder of the allowed file types, runs on a single thread, does not use `eval`, and does not fetch anything from the internet. Choose **Browser game** as the engine. Native executables and app store packages cannot be uploaded.
-
 <a id="external"></a>
 
-## 5. Externally hosted games
+## Host it yourself
 
 Choose **Externally hosted game** as the source and enter the page that runs your game. Use this when your game needs its own server (multiplayer, accounts, live content). Playroom frames your page with scripts, same-origin storage, forms and pointer lock allowed; pop-ups and dialogs are still blocked.
+
+<a id="external-requirements"></a>
 
 ### Requirements
 
@@ -188,9 +206,11 @@ Playroom checks the address when you submit, and about once a day while the game
 | `not_html` | The address does not serve an HTML page. |
 | `frame_blocked` | The page sends X-Frame-Options (any value) or a frame-ancestors rule that leaves out Playroom. |
 
-<a id="draft"></a>
+<a id="review"></a>
 
-## 6. Create, preview, submit
+## Submit and review
+
+<a id="review-game-details"></a>
 
 ### Game details
 
@@ -204,15 +224,21 @@ Playroom checks the address when you submit, and about once a day while the game
 | Sensors | Motion or compass, only if the game uses them. Undeclared sensors are blocked. |
 | Progress | Choose Playroom cloud saves if the game uses SDK saves; the game page then shows a Cloud saves badge. |
 
+<a id="review-artwork"></a>
+
 ### Artwork
 
 - **Cover** (required): shown on catalogue cards. Landscape, ideally 16:9 such as 1280 × 720, with the title readable at small sizes.
 - **Screenshots**: up to four, from real gameplay.
 - JPEG, PNG or WebP, at least 320 × 180 px, at most 16 megapixels and 4 MB each. Use only images you have the right to distribute.
 
+<a id="review-private-preview"></a>
+
 ### Private preview
 
 Once a ZIP build is prepared, **Preview game** runs the exact uploaded files under the same rules as players, for five minutes, visible only to you. You can start 10 previews an hour. Check that it loads, fits the frame, takes input and plays sound after a tap. The SDK answers with a test player: saves last until you close the preview, and the list under the game shows which calls your build made. You can also send it a test invitation. Before you upload, do the same with a game on your own computer on [Test on your computer](https://joinplayroom.in/developers/test).
+
+<a id="review-submit"></a>
 
 ### Submit for review
 
@@ -226,9 +252,9 @@ The Submit step lists what is still missing:
 
 Confirm that you may distribute the build and artwork and that you tested it, then submit. The submission is a snapshot: editing the draft afterwards does not change what is reviewed. You can withdraw it while it waits.
 
-<a id="review"></a>
+<a id="review-review"></a>
 
-## 7. Review and publishing
+### The review
 
 A person plays every submission on Playroom. They check that it starts and plays on the devices and controls you declared, that the details and artwork match the game, that you appear to have the rights to it, and that it follows the content policy. Reviews are done by hand and there is no fixed turnaround during the beta. You get an email when a decision is made.
 
@@ -240,7 +266,7 @@ A person plays every submission on Playroom. They check that it starts and plays
 
 <a id="live"></a>
 
-## 8. After launch
+## After launch
 
 - **Analytics:** on the game's page in the developer workspace. Plays, players and time; where people stop, from seeing the cover to playing; where they come from; how fast the game starts; when and in which countries people play; who comes back; crashes; and whether a new version does better than the last. Analytics in the menu shows all your games together. Your own team's plays and likes do not count, and numbers under 5 are left out.
 - **Crashes:** a game with the SDK reports what broke by itself, with the file, the line, the versions and the devices. Copy one for your AI agent, fix it, and mark it as fixed: it comes back to the top if it happens again. Names, addresses, emails and long numbers are taken out, and reports are deleted after 30 days. Unity shows the place in your code when the build has full stack traces (Player Settings → Publishing → Enable Exceptions), which makes it larger. Godot prints script errors only in a build exported with debug; push_error() works in every build.
@@ -252,11 +278,13 @@ A person plays every submission on Playroom. They check that it starts and plays
 - **Take-downs:** Playroom may take a game down after a valid report or a policy problem, and will tell you why. You can reply or appeal by contacting Playroom.
 - **Deleting:** a draft that was never published can be deleted under Manage. Published games are unpublished instead.
 
-<a id="sdk"></a>
+<a id="add"></a>
 
-## 9. Game SDK
+## Add the SDK
 
 The SDK is optional. Without it your game plays exactly the same. With it, your game can greet the player by name, read room members, report when it is ready, and keep progress in cloud saves across devices. It is one small script and needs no keys.
+
+<a id="add-script"></a>
 
 ### Add the script
 
@@ -269,6 +297,8 @@ ZIP build
 ```
 
 Externally hosted games use `https://joinplayroom.in/sdk/v1/playroom.js` instead. The script defines `window.Playroom` and talks only to the Playroom page around your game.
+
+<a id="add-connect"></a>
 
 ### Connect and report readiness
 
@@ -292,6 +322,8 @@ boot().catch((error) => {
   showErrorScreen(error);
 });
 ```
+
+<a id="add-context"></a>
 
 ### The launch context
 
@@ -319,168 +351,15 @@ What init() resolves with
 - `player.id` is different in every game, so it cannot be used to follow a player across games. Use it to tell players apart, for example in a room.
 - `room` is set when the game was started from a Playroom room: use it to show the party and who is host. When someone joins or leaves, `on("room")` delivers the new list. Your own server synchronises the game.
 
-<a id="own-rooms"></a>
+<a id="add-crashes"></a>
 
-### Rooms your game runs itself
+### Crashes
 
-Your game already has rooms, for example with Unity, Photon or your own server? Keep them, with your matchmaking and your sign-in. Three calls tell Playroom which room the player is in, and Playroom adds an Invite button, the friends who are online, invitations inside other games, and a chat.
+Uncaught errors are reported by themselves. For one you caught, call Playroom.crash(error) on the web, Playroom.Crash(message, stack) in Unity or Playroom.report_crash(message, stack) in Godot. If your game cannot go on, call Playroom.error(code): the player then sees that something went wrong and can start again.
 
-It is all on one page: [Add Playroom to a multiplayer game](https://joinplayroom.in/developers/rooms).
+<a id="downloads"></a>
 
-<a id="multiplayer"></a>
-
-### Multiplayer rooms
-
-This is for a game whose rounds Playroom starts on your match server.
-
-In the draft’s Multiplayer step, enter your public WSS or HTTPS server address, choose 2–8 players and create a server key. Copy it once into your server’s secret store. Keep it out of the build and logs. Changing the key invalidates the previous credential.
-
-Serve `GET /playroom/health` below your server’s base path over HTTPS. Return HTTP 200 with `{"ok":true}` within five seconds, without a redirect. Use Check server now. Submission requires a passing check from the last 15 minutes. The reviewed addresses and player limits apply to that release.
-
-A round starts by itself when everyone in the room is ready, or as many as your game takes. With fewer, the host can start it. Guests can join a room. Everyone selected for a round has one minute to connect.
-
-<a id="cloudflare-server"></a>
-
-#### A ready server for turn-based games
-
-Playroom does not run game servers: you host yours. For word, card and board games you can start from our [match server for Cloudflare](https://joinplayroom.in/sdk/v1/kits/playroom-cloudflare-server.zip). It runs on Cloudflare's free plan in your own account, with no domain or payment card, and already does everything in the rest of this section.
-
-1. Write your game's rules in one file, or give the kit and the AI skill to your agent. The sample is a complete tic-tac-toe.
-2. Run `npm run deploy`. Enter the address it prints in the Multiplayer step, with the Allocate address.
-3. Create the server key and give it to Cloudflare as a secret. Then press Check server now.
-
-Its README has every step. It saves each move, so it does not suit shooters, races or other games that send many messages a second. For those, use your own server with the calls below.
-
-JavaScript · WSS example
-
-```
-await Playroom.init();
-const round = await Playroom.session();
-if (round) {
-  const socket = new WebSocket(round.serverUrl);
-  socket.addEventListener("open", () => {
-    socket.send(JSON.stringify({
-      game: round.game, session: round.session, ticket: round.ticket
-    }));
-  });
-}
-```
-
-Use the returned address for the game connection. For HTTPS games, send the ticket in a request body. Keep tickets out of URLs, chat and persistent storage. A hosted ZIP runs with an opaque origin. Authenticate the ticket even if the browser sends a null origin.
-
-#### Admit a player on your server
-
-1. Fetch public keys from `https://joinplayroom.in/.well-known/playroom-keys.json`. Verify Ed25519 (EdDSA), type `playroom-launch+jwt`, issuer `https://joinplayroom.in`, your game ID as audience, the expected session and release, and the two-minute expiry. Use the signed subject as the game-scoped player ID.
-2. Send `POST https://joinplayroom.in/api/multiplayer/sessions/{id}/joined` with `Authorization: Bearer <server key>` and JSON `{"game":"…","ticket":"…"}`. Admit the player only after HTTP 200 with `{"joined":true}`. A replay fails.
-
-#### Optional server allocation
-
-Leave Allocate address blank if a single server groups players by session ID. Otherwise supply an HTTPS endpoint on the same hostname. Playroom posts JSON containing `session`, `release` and `players` (game-scoped IDs). Return 2xx when ready. Each attempt has ten seconds. Transient failures get up to two retries with the same Idempotency-Key. Reserve the session once.
-
-Node.js · verify the exact request bytes before parsing JSON
-
-```
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-
-function verifyAllocation(headers, rawBody, serverKey) {
-  const time = headers["x-playroom-timestamp"];
-  const sig = headers["x-playroom-signature"];
-  if (!/^\d{10}$/.test(time) || Math.abs(Date.now()/1000 - Number(time)) > 60)
-    return false;
-  if (!/^v1=[0-9a-f]{64}$/.test(sig)) return false;
-  const fingerprint = createHash("sha256").update(serverKey).digest();
-  const key = createHmac("sha256", fingerprint)
-    .update("playroom.allocate.v1").digest();
-  const expected = createHmac("sha256", key)
-    .update(time + ".").update(rawBody).digest();
-  return timingSafeEqual(expected, Buffer.from(sig.slice(3), "hex"));
-}
-```
-
-After verification, check that the signed session matches the idempotency key. Reject a repeated ID with different contents. Keep the fingerprint private too, since it can sign allocations.
-
-<a id="multiplayer-results"></a>
-
-#### Report the result
-
-When a round ends, your server sends one result. Send `POST https://joinplayroom.in/api/multiplayer/sessions/{id}/result` with `Authorization: Bearer <server key>`. List only players who joined this round, using their game-scoped IDs, with an integer score and a placement from 1 to 8. Ties may share a placement.
-
-JSON · result body
-
-```
-{
-  "idempotencyKey": "round-7f3c2a91",
-  "results": [
-    { "player": "<game-scoped ID>", "score": 1420, "placement": 1 },
-    { "player": "<game-scoped ID>", "score": 980,  "placement": 2 }
-  ]
-}
-```
-
-- `200` with `{"recorded":true}`: saved. Retrying the same key and results answers `"duplicate":true`, so retry freely after a timeout.
-- `409 result_exists`: this round already has a different result. `409 session_closed`: the round was cancelled, failed or is older than six hours.
-- `422 result_player_unknown`: a listed player did not join this round. `400 result_invalid`: check the body.
-
-Players see results in the room and in their play history. Only results your server reports count, never scores sent from the browser.
-
-The game stays open after the result, so show a final screen: who won and the score. Playroom shows **Play again** above the game, also in full screen, and the results under it. When the players press it, your game opens again with a new session.
-
-<a id="leaderboards"></a>
-
-#### Leaderboards
-
-Every multiplayer game gets a leaderboard built from the scores your server reports: this week (from Monday 00:00 UTC) and all time, each player's best score, top 100. In the Multiplayer step of a published game you can turn it off, or make lower scores win (for example, fastest time). Guests and players who chose to stay off leaderboards are not listed, and Playroom staff can remove an entry.
-
-### Cloud saves
-
-Select **Playroom cloud saves** under Progress in the draft. Then, whenever `context.capabilities.saves` is true (signed-in players and guests), you can use:
-
-- 3 slots per player per game, 256 KiB each.
-- 5 MiB per player across all games.
-- Up to 30 writes a minute per player per game.
-- Saves of a game that is not live for 90 days are deleted. Players can see and delete their saves in My Playroom.
-
-Every save has a version. Pass the version you read as `expect` so that two devices cannot silently overwrite each other; on `conflict`, load the newer save, merge, and try again. Put a schema number in your data so later releases can read older saves. Save at checkpoints (end of a level or run), not every frame.
-
-Saving with conflict handling
-
-```
-const SLOT = 1;
-let version = 0;          // version of the save we last read or wrote
-let progress = { schema: 1, level: 1, best: 0 };
-
-async function loadProgress() {
-  if (!Playroom.context?.capabilities?.saves) return;
-  const saved = await Playroom.saves.load(SLOT);
-  if (saved) {
-    progress = migrate(saved.data); // handle older schema numbers
-    version = saved.version;
-  }
-}
-
-async function saveProgress() {
-  if (!Playroom.context?.capabilities?.saves) return;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const result = await Playroom.saves.save(SLOT, progress, {
-        expect: version,
-      });
-      version = result.version;
-      return;
-    } catch (error) {
-      if (error.code !== "conflict") throw error; // see error codes
-      // Another device saved first: merge with it and try again.
-      const latest = await Playroom.saves.load(SLOT);
-      progress = merge(progress, migrate(latest?.data));
-      version = latest?.version ?? 0;
-    }
-  }
-}
-```
-
-<a id="engine-sdk"></a>
-
-## 10. Downloads: Unity, Godot, web, AI
+## Downloads
 
 Pick your engine. The **kit** adds Playroom to a game you already have. The **starter** is a small finished game to open, run and change. Every ZIP holds a short README.
 
@@ -540,7 +419,7 @@ ZIP · for any agent that reads files
 
 [Download AI skill](https://joinplayroom.in/sdk/v1/kits/playroom-ai-skill.zip)
 
-<a id="ai"></a>
+<a id="downloads-ai"></a>
 
 ### Build with an AI agent
 
@@ -551,6 +430,8 @@ The skill is one file that teaches your agent the whole SDK: setup for each engi
 3. Then ask, for example: *Use the Playroom skill to add cloud saves to my game and prepare the ZIP.*
 
 Read what your agent changed and play the game in private preview before you submit. Never paste a server key into an AI chat.
+
+<a id="downloads-unity"></a>
 
 ### Unity package
 
@@ -599,12 +480,14 @@ public class Boot : MonoBehaviour
 }
 ```
 
+<a id="downloads-godot"></a>
+
 ### Godot 4 add-on
 
 1. Put [plugin.cfg](https://joinplayroom.in/sdk/v1/godot/plugin.cfg), [plugin.gd](https://joinplayroom.in/sdk/v1/godot/plugin.gd) and [playroom.gd](https://joinplayroom.in/sdk/v1/godot/playroom.gd) in `res://addons/playroom/` and enable it in Project Settings → Plugins. That adds the `Playroom` autoload.
 2. In the Web export preset, set **HTML → Head Include** to `<script src="/sdk/v1/playroom.js"></script>`.
 
-Outside a Web export the calls answer at once as if the game were opened outside Playroom. Every save call returns a Dictionary with `ok`, and `code` when it failed (see the error codes below).
+Outside a Web export the calls answer at once as if the game were opened outside Playroom. Every save call returns a Dictionary with `ok`, and `code` when it failed (see the [error codes](#reference-errors)).
 
 Using Playroom in GDScript
 
@@ -631,27 +514,166 @@ func save_progress(progress: Dictionary) -> void:
 		pass # load, merge, save again
 ```
 
-### Connect with the reference server
+<a id="saves"></a>
 
-SDK 1.2 includes an optional helper for servers using the Lantern Dash seat protocol. Choose one connection method per round. The helper sends the ticket, handles reconnects and reports connected, message, reconnecting and closed events. Send gameplay text only after connected. Its value is the seat number. Connect only when the game was opened for a round: context.round on the web, Playroom.Current.round in Unity or Playroom.in_round() in Godot.
+## Cloud saves
 
-After a drop the helper tries again for 15 seconds. If your server holds seats for longer, add holdMs in milliseconds to its first message, up to ten minutes: {"seat":0,"resume":"…","holdMs":120000}.
+Select **Playroom cloud saves** under Progress in the draft. Then, whenever `context.capabilities.saves` is true (signed-in players and guests), you can use:
 
-Web · after init
+- 3 slots per player per game, 256 KiB each.
+- 5 MiB per player across all games.
+- Up to 30 writes a minute per player per game.
+- Saves of a game that is not live for 90 days are deleted. Players can see and delete their saves in My Playroom.
+
+Every save has a version. Pass the version you read as `expect` so that two devices cannot silently overwrite each other; on `conflict`, load the newer save, merge, and try again. Put a schema number in your data so later releases can read older saves. Save at checkpoints (end of a level or run), not every frame.
+
+Saving with conflict handling
 
 ```
-const match = Playroom.connectMatch((kind, text) => {
-  if (kind === "message") handleGameMessage(text);
-  if (kind === "closed") showConnectionStatus(text);
-});
-// During play use match.send(text). On exit call match.close().
+const SLOT = 1;
+let version = 0;          // version of the save we last read or wrote
+let progress = { schema: 1, level: 1, best: 0 };
+
+async function loadProgress() {
+  if (!Playroom.context?.capabilities?.saves) return;
+  const saved = await Playroom.saves.load(SLOT);
+  if (saved) {
+    progress = migrate(saved.data); // handle older schema numbers
+    version = saved.version;
+  }
+}
+
+async function saveProgress() {
+  if (!Playroom.context?.capabilities?.saves) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const result = await Playroom.saves.save(SLOT, progress, {
+        expect: version,
+      });
+      version = result.version;
+      return;
+    } catch (error) {
+      if (error.code !== "conflict") throw error; // see error codes
+      // Another device saved first: merge with it and try again.
+      const latest = await Playroom.saves.load(SLOT);
+      progress = merge(progress, migrate(latest?.data));
+      version = latest?.version ?? 0;
+    }
+  }
+}
 ```
 
-Unity uses Playroom.MatchChanged, ConnectMatch(), SendMatch(text) and CloseMatch(). Godot uses Playroom.match_changed, connect_match(), send_match(text) and close_match().
+<a id="multiplayer"></a>
 
-### Crashes
+## Multiplayer
 
-Uncaught errors are reported by themselves. For one you caught, call Playroom.crash(error) on the web, Playroom.Crash(message, stack) in Unity or Playroom.report_crash(message, stack) in Godot. If your game cannot go on, call Playroom.error(code): the player then sees that something went wrong and can start again.
+<a id="multiplayer-own-rooms"></a>
+
+### Rooms your game runs itself
+
+Your game already has rooms, for example with Unity, Photon or your own server? Keep them, with your matchmaking and your sign-in. Three calls tell Playroom which room the player is in, and Playroom adds an Invite button, the friends who are online, invitations inside other games, and a chat.
+
+It is all on one page: [Add Playroom to a multiplayer game](https://joinplayroom.in/developers/rooms).
+
+<a id="multiplayer-match-server"></a>
+
+### Multiplayer rooms
+
+This is for a game whose rounds Playroom starts on your match server.
+
+In the draft’s Multiplayer step, enter your public WSS or HTTPS server address, choose 2–8 players and create a server key. Copy it once into your server’s secret store. Keep it out of the build and logs. Changing the key invalidates the previous credential.
+
+Serve `GET /playroom/health` below your server’s base path over HTTPS. Return HTTP 200 with `{"ok":true}` within five seconds, without a redirect. Use Check server now. Submission requires a passing check from the last 15 minutes. The reviewed addresses and player limits apply to that release.
+
+A round starts by itself when everyone in the room is ready, or as many as your game takes. With fewer, the host can start it. Guests can join a room. Everyone selected for a round has one minute to connect.
+
+<a id="multiplayer-cloudflare-server"></a>
+
+#### A ready server for turn-based games
+
+Playroom does not run game servers: you host yours. For word, card and board games you can start from our [match server for Cloudflare](https://joinplayroom.in/sdk/v1/kits/playroom-cloudflare-server.zip). It runs on Cloudflare's free plan in your own account, with no domain or payment card, and already does everything in the rest of this section.
+
+1. Write your game's rules in one file, or give the kit and the AI skill to your agent. The sample is a complete tic-tac-toe.
+2. Run `npm run deploy`. Enter the address it prints in the Multiplayer step, with the Allocate address.
+3. Create the server key and give it to Cloudflare as a secret. Then press Check server now.
+
+Its README has every step. It saves each move, so it does not suit shooters, races or other games that send many messages a second. For those, use your own server with the calls below.
+
+JavaScript · WSS example
+
+```
+await Playroom.init();
+const round = await Playroom.session();
+if (round) {
+  const socket = new WebSocket(round.serverUrl);
+  socket.addEventListener("open", () => {
+    socket.send(JSON.stringify({
+      game: round.game, session: round.session, ticket: round.ticket
+    }));
+  });
+}
+```
+
+Use the returned address for the game connection. For HTTPS games, send the ticket in a request body. Keep tickets out of URLs, chat and persistent storage. A hosted ZIP runs with an opaque origin. Authenticate the ticket even if the browser sends a null origin.
+
+#### Admit a player on your server
+
+1. Fetch public keys from `https://joinplayroom.in/.well-known/playroom-keys.json`. Verify Ed25519 (EdDSA), type `playroom-launch+jwt`, issuer `https://joinplayroom.in`, your game ID as audience, the expected session and release, and the two-minute expiry. Use the signed subject as the game-scoped player ID.
+2. Send `POST https://joinplayroom.in/api/multiplayer/sessions/{id}/joined` with `Authorization: Bearer <server key>` and JSON `{"game":"…","ticket":"…"}`. Admit the player only after HTTP 200 with `{"joined":true}`. A replay fails.
+
+#### Optional server allocation
+
+Leave Allocate address blank if a single server groups players by session ID. Otherwise supply an HTTPS endpoint on the same hostname. Playroom posts JSON containing `session`, `release` and `players` (game-scoped IDs). Return 2xx when ready. Each attempt has ten seconds. Transient failures get up to two retries with the same Idempotency-Key. Reserve the session once.
+
+Node.js · verify the exact request bytes before parsing JSON
+
+```
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+
+function verifyAllocation(headers, rawBody, serverKey) {
+  const time = headers["x-playroom-timestamp"];
+  const sig = headers["x-playroom-signature"];
+  if (!/^\d{10}$/.test(time) || Math.abs(Date.now()/1000 - Number(time)) > 60)
+    return false;
+  if (!/^v1=[0-9a-f]{64}$/.test(sig)) return false;
+  const fingerprint = createHash("sha256").update(serverKey).digest();
+  const key = createHmac("sha256", fingerprint)
+    .update("playroom.allocate.v1").digest();
+  const expected = createHmac("sha256", key)
+    .update(time + ".").update(rawBody).digest();
+  return timingSafeEqual(expected, Buffer.from(sig.slice(3), "hex"));
+}
+```
+
+After verification, check that the signed session matches the idempotency key. Reject a repeated ID with different contents. Keep the fingerprint private too, since it can sign allocations.
+
+<a id="multiplayer-multiplayer-results"></a>
+
+#### Report the result
+
+When a round ends, your server sends one result. Send `POST https://joinplayroom.in/api/multiplayer/sessions/{id}/result` with `Authorization: Bearer <server key>`. List only players who joined this round, using their game-scoped IDs, with an integer score and a placement from 1 to 8. Ties may share a placement.
+
+JSON · result body
+
+```
+{
+  "idempotencyKey": "round-7f3c2a91",
+  "results": [
+    { "player": "<game-scoped ID>", "score": 1420, "placement": 1 },
+    { "player": "<game-scoped ID>", "score": 980,  "placement": 2 }
+  ]
+}
+```
+
+- `200` with `{"recorded":true}`: saved. Retrying the same key and results answers `"duplicate":true`, so retry freely after a timeout.
+- `409 result_exists`: this round already has a different result. `409 session_closed`: the round was cancelled, failed or is older than six hours.
+- `422 result_player_unknown`: a listed player did not join this round. `400 result_invalid`: check the body.
+
+Players see results in the room and in their play history. Only results your server reports count, never scores sent from the browser.
+
+The game stays open after the result, so show a final screen: who won and the score. Playroom shows **Play again** above the game, also in full screen, and the results under it. When the players press it, your game opens again with a new session.
+
+<a id="multiplayer-join"></a>
 
 ### Join a multiplayer round
 
@@ -681,9 +703,35 @@ if not r.ok or not r.found:
 connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 ```
 
+<a id="multiplayer-reference-server"></a>
+
+### Connect with the reference server
+
+SDK 1.2 includes an optional helper for servers using the Lantern Dash seat protocol. Choose one connection method per round. The helper sends the ticket, handles reconnects and reports connected, message, reconnecting and closed events. Send gameplay text only after connected. Its value is the seat number. Connect only when the game was opened for a round: context.round on the web, Playroom.Current.round in Unity or Playroom.in_round() in Godot.
+
+After a drop the helper tries again for 15 seconds. If your server holds seats for longer, add holdMs in milliseconds to its first message, up to ten minutes: {"seat":0,"resume":"…","holdMs":120000}.
+
+Web · after init
+
+```
+const match = Playroom.connectMatch((kind, text) => {
+  if (kind === "message") handleGameMessage(text);
+  if (kind === "closed") showConnectionStatus(text);
+});
+// During play use match.send(text). On exit call match.close().
+```
+
+Unity uses Playroom.MatchChanged, ConnectMatch(), SendMatch(text) and CloseMatch(). Godot uses Playroom.match_changed, connect_match(), send_match(text) and close_match().
+
+<a id="leaderboards"></a>
+
+## Leaderboards
+
+Every multiplayer game gets a leaderboard built from the scores your server reports: this week (from Monday 00:00 UTC) and all time, each player's best score, top 100. In the Multiplayer step of a published game you can turn it off, or make lower scores win (for example, fastest time). Guests and players who chose to stay off leaderboards are not listed, and Playroom staff can remove an entry.
+
 <a id="reference"></a>
 
-## 11. SDK reference
+## SDK reference
 
 | Call | What it does |
 | --- | --- |
@@ -692,7 +740,7 @@ connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 | `session()` | After init(), request your multiplayer launch. Resolves to null outside a round or when no unused seat remains; context.round tells you which. Handle a rejected promise by offering a return to the room. |
 | `connectMatch(callback)` | Optional. Takes the seat and connects to your match server if it follows the reference seat protocol, and reconnects after a drop. Calls back with connected, message, reconnecting or closed. Returns { send(text), close() }. |
 | `available` | true once connected to Playroom. |
-| `version` | The SDK version, currently 1.8.0. See section 14 for changes. |
+| `version` | The SDK version, currently 1.8.0. See SDK versions for changes. |
 | `loading(progress)` | Optional. Reports loading progress from 0 to 1 while assets load. |
 | `ready()` | Call once, when the player can first interact. Playroom uses it to measure launch success. |
 | `error(code)` | Call when the game cannot continue, with a short code of your own such as webgl_unavailable (64 characters at most, no player data). The player sees that something went wrong. |
@@ -714,6 +762,8 @@ connect_to_game(r.serverUrl, r.game, r.session, r.ticket)
 | `saves.load(slot, { text }?)` | Resolves with { slot, bytes, version, updatedAt, data } or null for an empty slot. data is parsed from JSON when it was saved as JSON, otherwise it is the saved text. With text: true it is always the exact text, as Unity and Godot get it. |
 | `saves.save(slot, data, { expect }?)` | Saves text, or any value JSON.stringify accepts, and resolves with { slot, bytes, version, updatedAt }. With expect, the write only succeeds if the slot is still at that version (0 for empty); otherwise it fails with conflict. |
 | `saves.delete(slot)` | Removes the slot. Ask the player first: it cannot be undone. |
+
+<a id="reference-errors"></a>
 
 ### Errors
 
@@ -737,7 +787,7 @@ Failed calls reject with an `Error` whose `code` is one of these:
 
 <a id="troubleshooting"></a>
 
-## 12. Troubleshooting
+## Troubleshooting
 
 | Problem | Check |
 | --- | --- |
@@ -748,14 +798,14 @@ Failed calls reject with an `Error` whose `code` is one of these:
 | Keys do nothing | The frame needs focus: ask the player to click or tap the game first. |
 | init() returns null | Expected outside Playroom. On a live game, check the script tag comes before your code and that its path is /sdk/v1/playroom.js (or the full Playroom address for external games). |
 | capabilities.saves is false | The player is signed out, or Playroom cloud saves is not selected under Progress for this release. |
-| External game: frame_blocked | Remove X-Frame-Options and add Playroom to frame-ancestors (section 5). |
-| Build did not pass the checks | See the reasons in section 2, then Replace build. |
+| External game: frame_blocked | Remove X-Frame-Options and add Playroom to frame-ancestors, as Host it yourself shows. |
+| Build did not pass the checks | See the reasons under Prepare a ZIP, then Replace build. |
 
 Still stuck? [Contact Playroom](https://joinplayroom.in/contact) with your studio, the game's draft or address, the browser and device, and what you see. Leave out passwords and save contents.
 
 <a id="rules"></a>
 
-## 13. Rules and data
+## Rules and data
 
 - You must own or have permission for everything in your game: code, art, music, fonts and names ([Developer Agreement](https://joinplayroom.in/developer-agreement)).
 - Not allowed: sexual content, hate, harassment, real-money gambling, malware, impersonation, or trying to escape the frame ([Content & Takedown Policy](https://joinplayroom.in/content-policy)).
@@ -764,12 +814,12 @@ Still stuck? [Contact Playroom](https://joinplayroom.in/contact) with your studi
 
 <a id="versions"></a>
 
-## 14. SDK versions and upgrades
+## SDK versions
 
 The current SDK is **1.8.0**. Every 1.x release keeps the script address `/sdk/v1/playroom.js`, the message format and the calls you already use. New releases only add optional calls and fields, so ignore fields you do not recognise. Published games keep working without changes.
 
 - **Web:** the script always serves the latest 1.x release. Read `Playroom.version` to see which one loaded.
-- **Unity and Godot:** the adapter files are part of your build. They keep working until you replace them. Replace all of them together with the current downloads from section 10, and check the version in `plugin.cfg`.
+- **Unity and Godot:** the adapter files are part of your build. They keep working until you replace them. Replace all of them together with the current [downloads](#downloads), and check the version in `plugin.cfg`.
 - **Breaking changes** would get a new address such as `/sdk/v2/`, a migration guide and advance notice. Version 1 stays available for games already published.
 
 | Version | Changes and how to upgrade |

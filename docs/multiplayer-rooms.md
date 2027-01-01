@@ -8,7 +8,7 @@ For a game that already has rooms, with Unity, Photon or your own server. You ke
 
 ## What to do
 
-1. [Add the SDK](https://joinplayroom.in/developers/sdk#engine-sdk) to your game.
+1. [Add the SDK](https://joinplayroom.in/developers/sdk/add) to your game.
 2. Make the three calls below.
 3. Run the game on your computer and open [Test on your computer](https://joinplayroom.in/developers/test). It lists the calls your game made and can send it an invitation.
 4. Upload the build to a draft. In the Multiplayer step choose **The game runs its own rooms**, with the player counts and who may invite.
@@ -138,4 +138,4 @@ Check the signature, `iss`, `aud` and `exp` on your server with an OpenID librar
 
 ## What Playroom does not do
 
-Playroom does not run your game server, change your matchmaking or see what your players send each other in the game. A published game may reach your servers over https and wss. [What a game can do](https://joinplayroom.in/developers/sdk#sandbox)
+Playroom does not run your game server, change your matchmaking or see what your players send each other in the game. A published game may reach your servers over https and wss. [What a game can do](https://joinplayroom.in/developers/sdk/sandbox)

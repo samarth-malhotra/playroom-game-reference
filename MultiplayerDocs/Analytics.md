@@ -20,7 +20,7 @@ A player can click Play and close the tab while Unity is still loading. Playroom
 
 The existing SDK's `ready()` signal reports when the player can first interact. For games without that signal, readiness is unknown. Missing readiness data alone does not establish a failed launch. Visible session time is an estimate of playtime because a player can leave the game open while idle.
 
-The [developer guide](../docs/developer-guide.md#8-after-launch) describes the current dashboard, team exclusions and reporting thresholds. It does not specify the exact formula for the public play count.
+The [developer guide](../docs/developer-guide.md#live) describes the current dashboard, team exclusions and reporting thresholds. It does not specify the exact formula for the public play count.
 
 ## SDK responsibilities
 
